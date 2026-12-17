@@ -55,7 +55,7 @@ const cfgFile = path.join(app.getPath('userData'), 'overlay.json');
 const logFile = path.join(app.getPath('userData'), 'log.txt');
 try { fs.renameSync(logFile, path.join(app.getPath('userData'), 'log-previous.txt')); } catch {}
 function log(...parts) {
-  const line = `${new Date().toLocaleTimeString('tr-TR')} ${parts.map((p) => (p instanceof Error ? p.stack || p.message : String(p))).join(' ')}`;
+  const line = `${new Date().toLocaleTimeString('en-GB')} ${parts.map((p) => (p instanceof Error ? p.stack || p.message : String(p))).join(' ')}`;
   try { fs.appendFileSync(logFile, line + '\n'); } catch {}
 }
 for (const level of ['error', 'warn']) {
@@ -307,10 +307,11 @@ function openMouse() {
 // One app of the user's choice (Settings > App). Its own window is laid over the overlay like a
 // panel: kept on top while the overlay is open, minimized when it closes.
 const SLOT_WAIT = 20000; // starting an app can take a while
-const slot = { win: 0, timer: null, started: 0, before: 0, at: 0, seen: false, icon: '' };
+const slot = { win: 0, timer: null, started: 0, before: 0, at: 0, seen: false, icon: '', color: '' };
 function loadSlotIcon() {
   const i = cfg.slot && appslot.icon(cfg.slot);
   slot.icon = i ? nativeImage.createFromBitmap(i.data, { width: i.width, height: i.height }).toDataURL() : '';
+  slot.color = i ? appslot.mainColor(i) : '';
 }
 function setSlot(a) {
   hideSlot();
@@ -1460,7 +1461,7 @@ function updateRam() {
   if (!tasks?.isVisible()) return;
   // The app button's app isn't part of Horus, so it's listed but not in the total.
   const s = cfg.slot && appslot.usage(cfg.slot);
-  if (s?.pids.length) msg.parts.push({ id: 'slot', name: cfg.slot.name, mb: s.mb, text: fmtMB(s.mb), kill: true, confirm: true });
+  if (s?.pids.length) msg.parts.push({ id: 'slot', name: cfg.slot.name, mb: s.mb, text: fmtMB(s.mb), color: slot.color, kill: true, confirm: true });
   tasks.webContents.send('ui:ram', msg);
 }
 

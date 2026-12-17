@@ -97,6 +97,7 @@ module.exports = {
       const d = { cb: 840, DeviceName: '', DeviceString: '', StateFlags: 0, DeviceID: '', DeviceKey: '' };
       if (!api.displayDevice(dev, 0, d, 0)) return '';
       const name = String(d.DeviceString || '').trim();
+      // "genel" and "varsay" are the Turkish Windows names for generic / default.
       return /generic|genel|pnp|default monitor|varsay/i.test(name) ? '' : name;
     } catch {
       return '';

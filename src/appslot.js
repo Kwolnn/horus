@@ -144,8 +144,29 @@ function icon(slot, size = 48) {
   }
 }
 
+// The icon's main color, light enough for the dark menus: the strongest hue among its colorful
+// pixels. Violet for black-and-white icons.
+function mainColor({ data }) {
+  const hues = new Array(12).fill(0).map(() => ({ weight: 0, x: 0, y: 0 }));
+  let total = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const [b, g, r] = [data[i], data[i + 1], data[i + 2]];
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    if (d < 40) continue; // gray or transparent
+    const h = (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+    const bin = hues[Math.round(h / 30) % 12];
+    bin.weight += d;
+    bin.x += Math.cos((h * Math.PI) / 180) * d;
+    bin.y += Math.sin((h * Math.PI) / 180) * d;
+    total += d;
+  }
+  if (total < data.length / 4 * 5) return 'hsl(265 85% 72%)';
+  const top = hues.reduce((a, b) => (b.weight > a.weight ? b : a));
+  return `hsl(${Math.round((Math.atan2(top.y, top.x) * 180) / Math.PI + 360) % 360} 85% 66%)`;
+}
+
 module.exports = {
-  list, icon, find, onScreen,
+  list, icon, mainColor, find, onScreen,
   usage: (slot) => procs.usage(owner(slot)),
   available: () => !!api,
   front: () => (api ? api.front() : 0),

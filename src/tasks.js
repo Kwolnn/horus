@@ -55,6 +55,7 @@ overlay.onRam((r) => {
     const fill = document.createElement('i');
     fill.style.width = `${Math.round((p.mb / max) * 100)}%`;
     bar.append(fill);
+    if (p.color) for (const el of [row, bar]) { el.style.setProperty('--c', p.color); el.style.setProperty('--g', p.color); }
     return [row, bar];
   }));
   overlay.send('tasksFit', Math.ceil(document.body.scrollHeight));

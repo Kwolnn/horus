@@ -28,6 +28,7 @@ const DEFAULTS = {
   unloadAfterMinutes: 10,  // unload pages after the overlay is hidden this many minutes (0 = never)
   adblock: false,           // network ad blocker (it broke X sign-in and Shorts); our own ad skipping is separate
   adblockOff: ['youtube'], // feeds the ad blocker leaves alone (e.g. with YouTube Premium)
+  // Ad labels as the sites show them, so this needs every site language in use (here English and Turkish).
   adWords: ['Sponsored', 'Sponsorlu', 'Reklam', 'Ad', 'Promoted', 'Promotional content', 'Tanıtım içeriği'],
   display: null,
   chatOn: false,           // WhatsApp was open: load it again on start so messages arrive
@@ -45,7 +46,7 @@ function load(file) {
     user = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (err) {
     if (err.code !== 'ENOENT') {
-      try { fs.copyFileSync(file, file + '.bozuk'); } catch {}
+      try { fs.copyFileSync(file, file + '.broken'); } catch {}
       console.error('Could not read overlay.json, using defaults:', err.message);
     }
   }

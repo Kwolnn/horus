@@ -45,6 +45,7 @@ const SITES = {
     },
   },
   instagram: {
+    // Labels in Turkish and English site languages.
     next: ['[role="button"][aria-label^="Sonraki Reels"]', '[role="button"][aria-label^="Navigate to next"]'],
     prev: ['[role="button"][aria-label^="Önceki Reels"]', '[role="button"][aria-label^="Navigate to previous"]'],
     loggedOut: () => !!document.querySelector('a[href*="/accounts/login"]'),
@@ -74,6 +75,7 @@ const site = SITES[platform];
 
 // ---------- the site's own share screen ----------
 
+// Matches the site's own label, in English and Turkish site languages.
 const SHARE = /^(paylaş|share)/i;
 const click = (el) => { if (!el) return false; el.click(); return true; };
 function onScreen(sel, test = () => true) {

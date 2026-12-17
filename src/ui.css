@@ -13,6 +13,7 @@
 [data-p="x"] { --c: #e7e9ea; --g: linear-gradient(90deg, #ffffff, #8b98a5); }
 [data-p="tracker"] { --c: #ffb547; --g: linear-gradient(90deg, #ffb547, #ff7a45); }
 [data-p="whatsapp"] { --c: #25d366; --g: linear-gradient(90deg, #25d366, #128c7e); }
+[data-p="slot"] { --c: #b794f6; --g: #b794f6; }
 [data-p="music"] { --c: #ff5b7f; --g: linear-gradient(90deg, #ff2e63, #a855f7); }
 
 * { box-sizing: border-box; }
