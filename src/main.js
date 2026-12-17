@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, globalShortcut, ipcMain, session, clipboard, shell, screen, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, WebContentsView, utilityProcess, globalShortcut, ipcMain, session, clipboard, shell, screen, Tray, Menu, nativeImage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const config = require('./config');
@@ -184,7 +184,7 @@ const overlayWindow = (extra) => new BrowserWindow({
   frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, show: false,
   skipTaskbar: true, alwaysOnTop: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
   ...extra,
-  webPreferences: { preload: path.join(__dirname, 'ui-preload.js'), sandbox: true, backgroundThrottling: false, ...extra.webPreferences },
+  webPreferences: { preload: path.join(__dirname, 'ui-preload.js'), sandbox: true, backgroundThrottling: false, spellcheck: false, ...extra.webPreferences },
 });
 
 function lock(win) {
@@ -376,7 +376,7 @@ function hideSlot() {
 }
 let slotApps = []; // the last list shown in Settings; only these can be picked
 ipcMain.handle('slot:list', async (e) => {
-  if (e.sender !== keys.webContents) return [];
+  if (e.sender !== keys?.webContents) return [];
   try { slotApps = await appslot.list(); } catch (err) { log('App list failed:', err.message); return null; }
   return slotApps.map(({ name, id }) => ({ name, id }));
 });
@@ -1116,8 +1116,8 @@ function hideOverlay() {
   const had = windows().some((w) => w.isFocused()) || appslot.focused(slot.win);
   open = false;
   recording = false;
-  keys.hide();
-  tasks.hide();
+  keys?.hide();
+  tasks?.hide();
   hideMixer();
   applyKeys();
   if (had) foreground.restore();
@@ -1143,8 +1143,8 @@ let pinned = false;
 function pin() {
   if (!open || !current) { log(`Pin ignored (open: ${open}, feed: ${current})`); return; }
   pinned = true;
-  keys.hide();
-  tasks.hide();
+  keys?.hide();
+  tasks?.hide();
   hideMixer();
   if (appslot.focused(slot.win)) foreground.restore();
   hideSlot();
@@ -1278,13 +1278,14 @@ function setKey(name, key) {
 function closeKeys() {
   recording = false;
   applyKeys();
-  keys.hide();
+  keys?.hide();
   if (open && !playing) (panels.get(current)?.win || bar).focus();
 }
 
-function openKeys() {
+async function openKeys() {
   hideMixer();
-  tasks.hide();
+  await popup('keys');
+  tasks?.hide();
   const b = bar.getBounds();
   const [w] = keys.getSize();
   const h = Math.min(KEYS.height, b.y - here().workArea.y - 20); // pages scroll on small screens
@@ -1366,7 +1367,7 @@ ipcMain.on('ui:action', (e, action, v) => {
       if (!g) return;
       const r = await procs.closeApp(g.pids);
       log(`Closed ${g.name}: ${g.pids.length - r.left}/${g.pids.length} processes`);
-      if (r.left) tasks.webContents.send('ui:toast', `${g.name} needs admin rights to close`);
+      if (r.left) tasks?.webContents.send('ui:toast', `${g.name} needs admin rights to close`);
       scanApps();
     },
     tasksFit: () => fitPopup(tasks, v, 860),
@@ -1375,7 +1376,7 @@ ipcMain.on('ui:action', (e, action, v) => {
     kill: () => kill(v),
     lite: () => { cfg.lite = !cfg.lite; saveCfg(); log(`Lite mode ${cfg.lite ? 'on' : 'off'}`); trim(); scheduleIdleUnload(); sendState(); setTimeout(updateRam, 3500); },
     hide: hideOverlay,
-    keys: () => (keys.isVisible() ? closeKeys() : openKeys()),
+    keys: () => (keys?.isVisible() ? closeKeys() : openKeys()),
     mouse: () => openMouse(),
     slot: () => (slot.timer ? hideSlot() : showSlot()),
     slotSet: () => { const a = slotApps.find((x) => x.id === v); if (a || v === null) setSlot(a || null); },
@@ -1409,18 +1410,18 @@ ipcMain.on('ui:action', (e, action, v) => {
       if (!name) return;
       try {
         const loc = await weather.search(name);
-        if (!loc) return keys.webContents.send('ui:toast', `No place called "${name}"`);
+        if (!loc) return keys?.webContents.send('ui:toast', `No place called "${name}"`);
         cfg.location = loc; saveCfg(); sendState(); refreshWeather(true);
-        keys.webContents.send('ui:toast', `Location: ${loc.name}`);
-      } catch { keys.webContents.send('ui:toast', 'Search failed, check the connection'); }
+        keys?.webContents.send('ui:toast', `Location: ${loc.name}`);
+      } catch { keys?.webContents.send('ui:toast', 'Search failed, check the connection'); }
     },
     locDetect: async () => {
       try {
         const loc = await weather.detect();
-        if (!loc) return keys.webContents.send('ui:toast', 'Could not detect the location');
+        if (!loc) return keys?.webContents.send('ui:toast', 'Could not detect the location');
         cfg.location = loc; saveCfg(); sendState(); refreshWeather(true);
-        keys.webContents.send('ui:toast', `Location: ${loc.name}`);
-      } catch { keys.webContents.send('ui:toast', 'Detection failed, check the connection'); }
+        keys?.webContents.send('ui:toast', `Location: ${loc.name}`);
+      } catch { keys?.webContents.send('ui:toast', 'Detection failed, check the connection'); }
     },
     speedTest: async () => {
       if (island.speed?.running) return;
@@ -1463,7 +1464,7 @@ ipcMain.on('ui:action', (e, action, v) => {
   if (Object.hasOwn(actions, action)) actions[action]();
 });
 
-const fromKeys = (e) => e.sender === keys.webContents;
+const fromKeys = (e) => !!keys && e.sender === keys.webContents;
 ipcMain.handle('keys:record', (e, on) => { if (fromKeys(e)) { recording = !!on; applyKeys(); } });
 ipcMain.handle('keys:set', (e, name, key) => {
   if (!fromKeys(e)) return null;
@@ -1523,6 +1524,36 @@ function updateRam() {
   tasks.webContents.send('ui:ram', msg);
 }
 
+// Settings, the memory menu and the mixer are made when opened and thrown away a while after
+// closing (each window is its own ~25 MB process).
+const POPUPS = { keys: { file: 'keys.html', size: KEYS }, tasks: { file: 'tasks.html', size: { width: 300, height: 330 } }, mixer: { file: 'mixer.html', size: { width: 300, height: 330 } } };
+const POPUP_KEEP_MS = 30 * 1000;
+const making = {};
+function popup(name) {
+  const get = () => ({ keys, tasks, mixer })[name];
+  if (get()) return Promise.resolve(get());
+  making[name] ||= (async () => {
+    const { file, size } = POPUPS[name];
+    const win = overlayWindow({ ...size });
+    lock(win);
+    if (playing) { win.setFocusable(false); win.setSkipTaskbar(true); }
+    let drop = null;
+    win.on('hide', () => { clearTimeout(drop); drop = setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.destroy(); }, POPUP_KEEP_MS); });
+    win.on('show', () => clearTimeout(drop));
+    win.on('closed', () => {
+      clearTimeout(drop);
+      if (name === 'keys') { keys = null; if (recording) { recording = false; applyKeys(); } }
+      else if (name === 'tasks') tasks = null;
+      else mixer = null;
+    });
+    if (name === 'keys') keys = win; else if (name === 'tasks') tasks = win; else mixer = win;
+    await win.loadFile(path.join(__dirname, file));
+    delete making[name];
+    return win;
+  })();
+  return making[name];
+}
+
 // Small windows above a button on the bar. x: the button's center, in the bar's own (zoomed) pixels.
 function showPopup(win, x) {
   const b = bar.getBounds();
@@ -1580,10 +1611,12 @@ function hideMixer() {
   mixer.hide();
   sendState();
 }
-function toggleMixer(x) {
-  if (mixer.isVisible() || !open) return hideMixer();
-  tasks.hide();
-  if (keys.isVisible()) closeKeys();
+async function toggleMixer(x) {
+  if (mixer?.isVisible() || !open) return hideMixer();
+  tasks?.hide();
+  if (keys?.isVisible()) closeKeys();
+  await popup('mixer');
+  if (!open) return;
   showPopup(mixer, x);
   sendMixer();
   clearInterval(mixerTimer);
@@ -1592,9 +1625,11 @@ function toggleMixer(x) {
 }
 
 // Memory popup above the RAM chip on the bar.
-function toggleTasks(x) {
-  if (tasks.isVisible() || !open) return tasks.hide();
+async function toggleTasks(x) {
+  if (tasks?.isVisible() || !open) return tasks?.hide();
   hideMixer();
+  await popup('tasks');
+  if (!open) return;
   showPopup(tasks, x);
   updateRam();
   sendIsland();
@@ -1630,7 +1665,7 @@ async function closeSlotApp() {
   hideSlot();
   const r = await procs.closeApp(pids);
   log(`Closed ${name}: ${pids.length - r.left}/${pids.length} processes`);
-  if (r.left) tasks.webContents.send('ui:toast', `${name} needs admin rights to close`);
+  if (r.left) tasks?.webContents.send('ui:toast', `${name} needs admin rights to close`);
   updateRam();
 }
 function kill(id) {
@@ -1675,15 +1710,37 @@ let blocker = null;
 const COSMETIC = '@ghostery/adblocker/inject-cosmetic-filters';
 const MUTATION = '@ghostery/adblocker/is-mutation-observer-enabled';
 let engine = null, engineLoad = null;
+// Builds a fresh adblock.bin in a helper process. Resolves true if it worked.
+function buildList(file) {
+  return new Promise((resolve) => {
+    const child = utilityProcess.fork(path.join(__dirname, 'adblock-build.js'), [file], { serviceName: 'Horus ad lists', stdio: 'pipe' });
+    let error = '';
+    child.stderr?.on('data', (d) => { error += d; });
+    const timer = setTimeout(() => child.kill(), 60000);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      if (code !== 0) log('Ad list download failed:', error.trim() || `exit ${code}`);
+      resolve(code === 0);
+    });
+  });
+}
 function loadEngine() {
   if (engine) return Promise.resolve(engine);
   if (!engineLoad) {
     engineLoad = (async () => {
       const { ElectronBlocker } = require('@ghostery/adblocker-electron');
       const cache = path.join(app.getPath('userData'), 'adblock.bin');
-      try { if (Date.now() - fs.statSync(cache).mtimeMs > 2 * 864e5) fs.unlinkSync(cache); } catch {}
-      const load = ElectronBlocker.fromPrebuiltAdsAndTracking(fetch, { path: cache, read: fs.promises.readFile, write: fs.promises.writeFile });
-      engine = await Promise.race([load, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
+      let age = Infinity;
+      try { age = Date.now() - fs.statSync(cache).mtimeMs; } catch {}
+      // Lists older than 2 days are renewed; if that fails the old ones are used.
+      if (age > 2 * 864e5 && !(await buildList(cache)) && age === Infinity) throw new Error('no ad list');
+      try {
+        engine = ElectronBlocker.deserialize(await fs.promises.readFile(cache));
+      } catch {
+        // Unreadable (e.g. made by an older version of the blocker): build it again once.
+        if (!(await buildList(cache))) throw new Error('no ad list');
+        engine = ElectronBlocker.deserialize(await fs.promises.readFile(cache));
+      }
       return engine;
     })().catch((e) => { engineLoad = null; throw e; });
   }
@@ -1776,18 +1833,9 @@ app.whenReady().then(async () => {
   lock(bar);
   await bar.loadFile(path.join(__dirname, 'bar.html'));
 
-  keys = overlayWindow({ ...KEYS });
-  lock(keys);
-  await keys.loadFile(path.join(__dirname, 'keys.html'));
   drop = overlayWindow({ width: 300, height: 36 });
   lock(drop);
   await drop.loadFile(path.join(__dirname, 'island.html'));
-  tasks = overlayWindow({ width: 300, height: 330 });
-  lock(tasks);
-  await tasks.loadFile(path.join(__dirname, 'tasks.html'));
-  mixer = overlayWindow({ width: 300, height: 330 });
-  lock(mixer);
-  await mixer.loadFile(path.join(__dirname, 'mixer.html'));
 
   const ads = await setupAdblock(); // must be ready before the pages load
   // Pages load when the overlay opens, only the ones needed (refresh > trim).
@@ -1813,7 +1861,7 @@ app.whenReady().then(async () => {
   if (!quiet && enabled().includes('youtube') && cfg.youtubeAsk && !(await youtube.isLoggedIn(ses))) await youtubeLogin({ allowNever: true });
   if (!quiet && !open) showOverlay();
   if (ads === false) toast('Ad list failed to download, will retry on restart');
-  if (!app.isPackaged && process.env.FEED_TEST_SCRIPT) require(process.env.FEED_TEST_SCRIPT)({ panels, cfg, step, toggle, setEnabled, setPlaying, share, ask, stats, youtubeLogin, ses, getSignIn: () => signInWin, bar, dim, keys, openKeys, showChat, chat, get: () => ({ current, open, playing }) });
+  if (!app.isPackaged && process.env.FEED_TEST_SCRIPT) require(process.env.FEED_TEST_SCRIPT)({ panels, cfg, step, toggle, setEnabled, setPlaying, share, ask, stats, youtubeLogin, ses, getSignIn: () => signInWin, bar, dim, get keys() { return keys; }, openKeys, showChat, chat, get: () => ({ current, open, playing }) });
 });
 
 app.on('second-instance', () => { if (bar && !open) showOverlay(); });
