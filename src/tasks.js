@@ -1,6 +1,10 @@
 // Memory popup: what uses RAM, a button to close each part, and Lite mode.
 const $ = (id) => document.getElementById(id);
+// Other programs need a second click; the rows are rebuilt every 3 s, so it's remembered here.
+let sureId = '', sureTimer = null;
+const closing = new Set();
 overlay.onRam((r) => {
+  for (const id of closing) if (!r.parts.some((p) => p.id === id)) closing.delete(id);
   $('total').textContent = r.text;
   const max = Math.max(...r.parts.map((p) => p.mb), 1);
   $('list').replaceChildren(...r.parts.flatMap((p) => {
@@ -18,8 +22,27 @@ overlay.onRam((r) => {
     if (p.kill) {
       const b = document.createElement('button');
       b.title = `Close ${p.name}`;
-      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-      b.onclick = () => overlay.send('kill', p.id);
+      const look = () => {
+        b.className = sureId === p.id ? 'sure' : '';
+        b.disabled = closing.has(p.id);
+        if (b.disabled) b.textContent = '…';
+        else if (sureId === p.id) b.textContent = 'Sure?';
+        else b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      };
+      look();
+      b.onclick = () => {
+        clearTimeout(sureTimer);
+        if (p.confirm && sureId !== p.id) {
+          sureId = p.id;
+          sureTimer = setTimeout(() => { sureId = ''; document.querySelector('#list button.sure')?.reset(); }, 3000);
+          return look();
+        }
+        sureId = '';
+        if (p.confirm) { closing.add(p.id); setTimeout(() => closing.delete(p.id), 6000); }
+        look();
+        overlay.send('kill', p.id);
+      };
+      b.reset = look;
       row.append(b);
     } else {
       const s = document.createElement('span');

@@ -155,6 +155,13 @@ function sample() {
   return out;
 }
 
+// Processes in my session whose exe path passes `match` (gets it in lowercase): { pids, mb }
+function usage(match) {
+  if (!load()) return { pids: [], mb: 0 };
+  const own = sample().filter((p) => match(imagePath(p.pid).toLowerCase()));
+  return { pids: own.map((p) => p.pid), mb: Math.round(own.reduce((sum, p) => sum + p.mb, 0)) };
+}
+
 // skip: pids that must never be offered (this app, the foreground game)
 async function scan(skip = new Set()) {
   if (!load()) return null;
@@ -209,4 +216,4 @@ function closeApp(pids) {
   });
 }
 
-module.exports = { scan, closeApp, imagePath, describeFile };
+module.exports = { scan, closeApp, usage, imagePath, describeFile };

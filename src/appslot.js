@@ -47,7 +47,8 @@ function isMain(h) {
   const r = {};
   return !!api.rect(h, r) && r.right - r.left > 150 && r.bottom - r.top > 100;
 }
-// Does this exe belong to the app: same file, or inside its Store package ("Name_hash!App").
+// Does this exe belong to the app: inside its Store package ("Name_hash!App"), the same file, or
+// the same file name further down (Discord\Discord.exe starts Discord\app-1.2\Discord.exe).
 function owner(slot) {
   const m = /^(.+)_([a-z0-9]{13})!/i.exec(slot.id);
   if (m) {
@@ -55,7 +56,8 @@ function owner(slot) {
     return (file) => file.includes(name) && file.includes(hash);
   }
   const exe = (slot.exe || '').toLowerCase();
-  return (file) => !!exe && file === exe;
+  const cut = exe.lastIndexOf('\\');
+  return (file) => !!exe && (file === exe || (file.startsWith(exe.slice(0, cut + 1)) && file.endsWith(exe.slice(cut))));
 }
 
 const onScreen = (h) => !!h && !!api.visible(h) && !api.minimized(h);
@@ -144,6 +146,7 @@ function icon(slot, size = 48) {
 
 module.exports = {
   list, icon, find, onScreen,
+  usage: (slot) => procs.usage(owner(slot)),
   available: () => !!api,
   front: () => (api ? api.front() : 0),
   frontPid: () => { const h = api ? api.front() : 0; return h ? pidOf(h) : -1; },

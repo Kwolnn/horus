@@ -1457,7 +1457,11 @@ function updateRam() {
   tray?.setToolTip(`Horus (${cfg.hotkeys.toggle}) · RAM ${ramText}`);
   const msg = { text: ramText, parts: r.parts.map((p) => ({ ...p, text: fmtMB(p.mb) })) };
   if (open && bar && !bar.isDestroyed()) bar.webContents.send('ui:ram', msg);
-  if (tasks?.isVisible()) tasks.webContents.send('ui:ram', msg);
+  if (!tasks?.isVisible()) return;
+  // The app button's app isn't part of Horus, so it's listed but not in the total.
+  const s = cfg.slot && appslot.usage(cfg.slot);
+  if (s?.pids.length) msg.parts.push({ id: 'slot', name: cfg.slot.name, mb: s.mb, text: fmtMB(s.mb), kill: true, confirm: true });
+  tasks.webContents.send('ui:ram', msg);
 }
 
 // Small windows above a button on the bar. x: the button's center, in the bar's own (zoomed) pixels.
@@ -1558,7 +1562,18 @@ async function checkUpdates() {
   if (island.update.state === 'available') log(`Update available: ${island.update.latest}`);
   sendIsland();
 }
+async function closeSlotApp() {
+  if (!cfg.slot) return;
+  const { name } = cfg.slot;
+  const { pids } = appslot.usage(cfg.slot);
+  hideSlot();
+  const r = await procs.closeApp(pids);
+  log(`Closed ${name}: ${pids.length - r.left}/${pids.length} processes`);
+  if (r.left) tasks.webContents.send('ui:toast', `${name} needs admin rights to close`);
+  updateRam();
+}
 function kill(id) {
+  if (id === 'slot') return closeSlotApp();
   if (id === 'music') destroyMusic();
   else if (id === 'whatsapp') destroyChat();
   else if (id === 'tracker') destroyTracker();
