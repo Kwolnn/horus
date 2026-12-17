@@ -22,7 +22,7 @@ Change them and pick a screen in Settings (gear on the bar).
 - Right-click a feed on the bar to turn it off. All off = music only.
 - Pin (on the bar, or Ctrl+Shift+P) keeps the video on screen while you play; clicks go to the game.
 - YouTube sign-in: click "Sign in" on YouTube, or tray > "Sign in to YouTube". If Google refuses, tray > "Import YouTube cookies" (export them from a Firefox private window).
-- Click the island at the top: connection details (router vs internet) and speed test.
+- Click the island at the top: performance (CPU, graphics card load / temperature / memory, RAM), connection details (router vs internet) and speed test.
 - Click the RAM number on the bar: what uses memory, and Speed up (close background apps you don't need).
 - Updates (Horus, Windows, graphics drivers): Settings > Updates. A yellow dot on the gear means something is waiting.
 - Volume mixer (sliders icon on the bar): the Windows volume and the volume of each app, so you can turn the game down or Discord up without leaving the game.

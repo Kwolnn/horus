@@ -9,6 +9,7 @@ const netmon = require('./net');
 const weather = require('./weather');
 const procs = require('./procs');
 const audio = require('./audio');
+const perf = require('./perf');
 const appslot = require('./appslot');
 const updates = require('./updates');
 const sysupdates = require('./sysupdates');
@@ -1001,19 +1002,35 @@ function sendIsland() {
 const updatesPending = () => island.update?.state === 'available' || !!island.system?.pending || !!island.system?.windows.reboot;
 
 // The vignette window lets every click through, so a small window lies over the island to take
-// clicks. Closed it has the island's size; open it grows down to show the connection panel.
+// clicks. Closed it has the island's size; open it grows down to show the performance
+// and connection panel.
 const DROP_WIDTH = 340;
 const islandDrop = { open: false, rect: null, height: 200 };
+let perfTimer = null;
+function samplePerf() {
+  island.perf = perf.sample();
+  if (drop.isVisible()) drop.webContents.send('ui:island', island);
+}
+// Reads performance numbers only while the panel is open.
+function watchPerf(on) {
+  if (on === !!perfTimer) return;
+  clearInterval(perfTimer);
+  perfTimer = null;
+  if (!on) { perf.stop(); return; }
+  samplePerf();
+  perfTimer = setInterval(samplePerf, 1000);
+}
 function placeDrop() {
   if (!drop) return;
   const r = islandDrop.rect;
-  if (!open || pinned || cfg.island === false || !r) { islandDrop.open = false; drop.hide(); return; }
+  if (!open || pinned || cfg.island === false || !r) { islandDrop.open = false; watchPerf(false); drop.hide(); return; }
   const b = dim.getBounds();
   const width = Math.ceil(islandDrop.open ? Math.max(r.width, DROP_WIDTH) : r.width);
   const to = { x: Math.round(b.x + r.x + (r.width - width) / 2), y: Math.round(b.y + r.y), width, height: Math.ceil(islandDrop.open ? islandDrop.height : r.height) };
   const now = drop.getBounds();
   if (Object.keys(to).some((k) => to[k] !== now[k])) drop.setBounds(to);
   if (!drop.isVisible()) { drop.showInactive(); restack(); }
+  watchPerf(islandDrop.open);
 }
 // Closed, it belongs under the panels like the island itself.
 function restack() {

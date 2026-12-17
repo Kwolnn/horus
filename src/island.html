@@ -9,12 +9,31 @@
   #panel { flex: none; width: 340px; margin-top: 8px; padding: 6px 14px 12px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
   #panel[hidden] { display: none; }
   h3 { display: flex; align-items: center; height: 34px; margin: 0; padding: 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  h3 + .meter { margin-top: 0; }
+  .meter { padding: 5px 8px 7px; color: var(--ink); }
+  .meter div { display: flex; align-items: baseline; gap: 8px; line-height: 1.25; }
+  .meter b { flex: none; font-weight: 600; }
+  .meter small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 11px; font-weight: 500; }
+  .meter span { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+  .meter i { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+  .meter i::after { content: ""; display: block; height: 100%; width: calc(var(--v, 0) * 1%); border-radius: 2px; background: var(--m); transition: width .3s; }
+  .meter em { font-style: normal; }
+  .meter em.hot { color: #ffd166; } .meter em.max { color: #ff6b6b; }
+  #mCpu { --m: #6ea8ff; } #mGpu { --m: #7ee2a8; } #mVram { --m: #7ee2a8; } #mRam { --m: #b794f6; }
+  #line { height: 1px; margin: 8px 8px 2px; background: var(--line); }
+  [hidden] { display: none !important; }
   #speed { height: 26px; background: rgba(255, 255, 255, .08); color: var(--ink); }
   #nHint { margin: 4px 8px 0; font-size: 11px; line-height: 1.4; }
   #nHint:empty { display: none; }
 </style>
-<button id="hit" title="Connection details" aria-label="Connection details" aria-expanded="false"></button>
+<button id="hit" title="Performance and connection" aria-label="Performance and connection" aria-expanded="false"></button>
 <div id="panel" hidden>
+  <h3>Performance</h3>
+  <div class="meter" id="mCpu"><div><b>CPU</b><small></small><span>…</span></div><i></i></div>
+  <div class="meter" id="mGpu" hidden><div><b>GPU</b><small></small><span></span></div><i></i></div>
+  <div class="meter" id="mVram" hidden><div><b>GPU memory</b><span></span></div><i></i></div>
+  <div class="meter" id="mRam"><div><b>RAM</b><span>…</span></div><i></i></div>
+  <div id="line"></div>
   <h3>Connection</h3>
   <div class="nrow"><span>Router</span><span id="nRouter" class="nval">…</span></div>
   <div class="nrow"><span>Internet</span><span id="nNet" class="nval">…</span></div>
