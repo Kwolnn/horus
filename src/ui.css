@@ -34,3 +34,10 @@ input[type="range"] { -webkit-appearance: none; appearance: none; height: 16px; 
 input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--fill, #f4f4f7) calc(var(--v, 50) * 1%), rgba(255, 255, 255, .16) 0); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); transition: transform .1s; }
 input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.2); }
+
+/* Label / value row */
+.nrow { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; color: var(--ink); font-weight: 500; }
+.nval { color: var(--dim); font-variant-numeric: tabular-nums; }
+.nval.good { color: #7ee2a8; }
+.nval.unstable { color: #ffd166; }
+.nval.down { color: #ff6b6b; }

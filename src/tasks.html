@@ -18,57 +18,22 @@
   .bar { height: 3px; margin: 0 8px 4px 24px; border-radius: 2px; background: rgba(255, 255, 255, .06); overflow: hidden; }
   .bar i { display: block; height: 100%; background: var(--c); opacity: .7; }
   h3 { margin: 12px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--dim); }
-  .nrow { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; color: var(--ink); font-weight: 500; }
-  .nval { color: var(--dim); font-variant-numeric: tabular-nums; }
-  .nval.good { color: #7ee2a8; } .nval.unstable { color: #ffd166; } .nval.down { color: #ff6b6b; }
-  #speed { height: 26px; background: rgba(255,255,255,.08); color: var(--ink); }
-  #nHint { margin: 4px 8px 0; color: var(--dim); font-size: 11px; line-height: 1.4; }
-  #nHint:empty { display: none; }
   h3 { display: flex; align-items: center; }
-  #rescan, .mini { margin-left: auto; height: 20px; padding: 0 8px; font-size: 10px; letter-spacing: 0; text-transform: none; background: rgba(255,255,255,.07); color: var(--dim); }
+  #rescan { margin-left: auto; height: 20px; padding: 0 8px; font-size: 10px; letter-spacing: 0; text-transform: none; background: rgba(255,255,255,.07); color: var(--dim); }
   .app { min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 8px; border-radius: 9px; color: var(--ink); }
   .app:hover { background: rgba(255,255,255,.05); }
-  .app .info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .app .info { line-height: 1.25; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .app .info b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .app .info small { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .app .use { margin-left: auto; flex: none; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
   .app button { flex: none; height: 24px; padding: 0 9px; font-size: 11px; background: rgba(255,255,255,.07); color: var(--ink); }
   .app button:hover { background: rgba(255,90,90,.2); color: #ff9a9a; }
   .app button.sure { background: rgba(255,90,90,.85); color: #fff; }
-  .urow { min-height: 30px; display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 8px; color: var(--ink); }
-  .urow .info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .urow .info b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .urow .info small { color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .urow .st { margin-left: auto; flex: none; font-size: 12px; color: #7ee2a8; }
-  .urow .st.warn { color: #ffd166; }
-  .urow button { flex: none; height: 24px; padding: 0 9px; font-size: 11px; background: rgba(255,255,255,.07); color: var(--ink); }
   .tag { margin: 6px 8px 2px; font-size: 11px; color: var(--dim); }
   .hint { margin: 2px 8px; color: var(--dim); font-size: 11px; }
-  #ver b { font-weight: 600; color: var(--dim); }
-  #vState.available { color: #ffd166; cursor: pointer; text-decoration: underline; }
-  .toggle { margin-top: 10px; height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: rgba(255, 255, 255, .05); color: var(--ink); text-align: left; }
-  .toggle span { display: flex; flex-direction: column; gap: 3px; }
-  .toggle small { color: var(--dim); font-weight: 500; font-size: 11px; }
-  .toggle i { margin-left: auto; flex: none; width: 32px; height: 18px; border-radius: 9px; background: rgba(255, 255, 255, .18); position: relative; transition: background .15s; }
-  .toggle i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
-  .toggle.on i { background: #7ee2a8; }
-  .toggle.on i::after { transform: translateX(14px); }
 </style>
-<header>System<b id="total"></b></header>
-<h3>Memory</h3>
+<header>Memory<b id="total"></b></header>
 <div id="list"></div>
-<h3>Network</h3>
-<div id="net">
-  <div class="nrow"><span>Router</span><span id="nRouter" class="nval">…</span></div>
-  <div class="nrow"><span>Internet</span><span id="nNet" class="nval">…</span></div>
-  <div class="nrow"><span>Last drop</span><span id="nDrop" class="nval">none</span></div>
-  <div class="nrow"><button id="speed">Speed test</button><span id="nSpeed" class="nval"></span></div>
-  <p id="nHint"></p>
-</div>
-<h3>Updates <button id="sysCheck" class="mini">Check now</button></h3>
-<div id="sys"><p class="hint">Checks 2 minutes after start, then every 6 hours.</p></div>
-<div id="ver" class="nrow"><span>Horus <b id="vNum"></b></span><span id="vState" class="nval"></span></div>
 <h3>Speed up <button id="rescan" title="Scan again">Rescan</button></h3>
 <div id="apps"><p class="hint">Scanning…</p></div>
-<button id="lite" class="toggle"><span>Lite mode<small>Only the feed you watch stays loaded</small></span><i></i></button>
 <script src="tasks.js"></script></html>

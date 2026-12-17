@@ -45,7 +45,7 @@ const HEAD = 36;      // panel header
 const FOOT = 10;      // panel bottom grip
 const PAGE_WIDTH = 520; // sites look right at this width; narrower panels zoom the page out
 const BAR = { width: 1256, height: 64 };
-const KEYS_HEIGHT = 956;
+const KEYS = { width: 600, height: 420 };
 const PARK_MS = 4000;
 
 const cfgFile = path.join(app.getPath('userData'), 'overlay.json');
@@ -72,7 +72,7 @@ if (!cfg.order.length) cfg.order = Object.keys(PLATFORMS);
 const SLOT_WIDTH = 42; // room on the bar for the app button
 if (cfg.slot) BAR.width += SLOT_WIDTH;
 
-let ses, bar, dim, keys, tasks, mixer, tray;
+let ses, bar, dim, drop, keys, tasks, mixer, tray;
 let open = false;
 let playing = false;  // true: keyboard and mouse belong to the game, panels don't steal focus
 let gameMode = false; // an exclusive fullscreen game was in front: never take focus so it doesn't minimize
@@ -86,14 +86,14 @@ const enabled = () => cfg.order.filter((id) => !cfg.disabled.includes(id));
 const feed = (id) => panels.get(id)?.view.webContents;
 const feedId = (wc) => [...panels].find(([, p]) => p.view.webContents === wc)?.[0];
 const needsLogin = (id) => PLATFORMS[id].login.test(feed(id)?.getURL() || '');
-const windows = () => [bar, keys, tasks, mixer, music.win, chat.win, tracker.win, ...[...panels.values()].map((p) => p.win)].filter((w) => w && !w.isDestroyed());
+const windows = () => [drop, bar, keys, tasks, mixer, music.win, chat.win, tracker.win, ...[...panels.values()].map((p) => p.win)].filter((w) => w && !w.isDestroyed());
 const toast = (text, id) => (id && panels.has(id) ? panels.get(id).win : bar).webContents.send('ui:toast', text);
 
 function sendState() {
   const s = {
     platforms: cfg.order.map((id) => ({ id, label: PLATFORMS[id].label, on: !cfg.disabled.includes(id), login: panels.has(id) && needsLogin(id) })),
     mixer: !!mixer?.isVisible(), slot: cfg.slot ? { name: cfg.slot.name, icon: slot.icon, shown: !!slot.win } : null,
-    current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, island: cfg.island !== false, location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
+    current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, island: cfg.island !== false, islandDrop: { open: islandDrop.open, width: islandDrop.rect?.width || 0 }, updates: updatesPending(), location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
     displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, name: displayName(d, i), chosen: chosenDisplay()?.id === d.id })),
     displayLocked: !!chosenDisplay(),
     tracker: { loaded: !!tracker.view, shown: !!tracker.win?.isVisible(), tab: tracker.tab, side: tracker.side, match: tracker.match ? { allies: tracker.match.allies, enemies: tracker.match.enemies } : null },
@@ -883,6 +883,7 @@ function refresh() {
   if (open && !playing && hadFocus) panels.get(current)?.win.focus();
   if (open && music.win?.isVisible()) music.win.moveTop(); // keep the video panel from covering the music page
   if (open && slot.win) appslot.raise(slot.win);
+  if (open && islandDrop.open) drop.moveTop();
   if (open && mixer?.isVisible()) mixer.moveTop();
   if (open && !pinned) bar.moveTop();
   duck();
@@ -957,12 +958,12 @@ function applyVignette() {
     dim.setOpacity(1);
     if (!dim.isVisible()) dim.showInactive();
     dim.setAlwaysOnTop(true, 'screen-saver');
-    for (const w of windows()) if (w.isVisible()) w.moveTop(); // keep the vignette under the panels
-    if (slot.win) { appslot.raise(slot.win); bar.moveTop(); }
+    restack(); // keep the vignette under the panels
     sendState();
     sendIsland();
     refreshWeather();
   } else dim.hide();
+  placeDrop();
 }
 
 // ---------- start with Windows ----------
@@ -994,7 +995,38 @@ async function scanApps() {
 }
 function sendIsland() {
   if (open && dim?.isVisible()) dim.webContents.send('ui:island', island);
-  if (tasks?.isVisible()) tasks.webContents.send('ui:island', island);
+  for (const w of [drop, tasks, keys]) if (w?.isVisible()) w.webContents.send('ui:island', island);
+}
+// Something to install, or a restart to finish installing: dot on the Settings button.
+const updatesPending = () => island.update?.state === 'available' || !!island.system?.pending || !!island.system?.windows.reboot;
+
+// The vignette window lets every click through, so a small window lies over the island to take
+// clicks. Closed it has the island's size; open it grows down to show the connection panel.
+const DROP_WIDTH = 340;
+const islandDrop = { open: false, rect: null, height: 200 };
+function placeDrop() {
+  if (!drop) return;
+  const r = islandDrop.rect;
+  if (!open || pinned || cfg.island === false || !r) { islandDrop.open = false; drop.hide(); return; }
+  const b = dim.getBounds();
+  const width = Math.ceil(islandDrop.open ? Math.max(r.width, DROP_WIDTH) : r.width);
+  const to = { x: Math.round(b.x + r.x + (r.width - width) / 2), y: Math.round(b.y + r.y), width, height: Math.ceil(islandDrop.open ? islandDrop.height : r.height) };
+  const now = drop.getBounds();
+  if (Object.keys(to).some((k) => to[k] !== now[k])) drop.setBounds(to);
+  if (!drop.isVisible()) { drop.showInactive(); restack(); }
+}
+// Closed, it belongs under the panels like the island itself.
+function restack() {
+  for (const w of windows()) if (w.isVisible()) w.moveTop();
+  if (slot.win) { appslot.raise(slot.win); bar.moveTop(); }
+  if (islandDrop.open) drop.moveTop();
+}
+function toggleDrop(on = !islandDrop.open) {
+  islandDrop.open = on;
+  placeDrop();
+  if (open) restack();
+  sendState();
+  sendIsland();
 }
 // Weather only while the island is on screen, at most every 30 minutes.
 async function refreshWeather(force = false) {
@@ -1076,6 +1108,7 @@ function hideOverlay() {
   refresh();
   bar.hide();
   dim.hide();
+  placeDrop();
   music.win?.hide();
   chat.win?.hide();
   tracker.win?.hide();
@@ -1234,14 +1267,16 @@ function closeKeys() {
 
 function openKeys() {
   hideMixer();
+  tasks.hide();
   const b = bar.getBounds();
   const [w] = keys.getSize();
-  const h = Math.min(KEYS_HEIGHT, b.y - here().workArea.y - 20); // scrolls on small screens
+  const h = Math.min(KEYS.height, b.y - here().workArea.y - 20); // pages scroll on small screens
   keys.setBounds({ x: Math.round(b.x + (b.width - w) / 2), y: b.y - h - 12, width: w, height: h });
   setPlaying(false);
   keys.show();
   keys.moveTop();
   keys.focus();
+  sendIsland();
 }
 
 // ---------- sharing ----------
@@ -1286,6 +1321,10 @@ ipcMain.on('feed:ad-skipped', () => { stats.ads++; });
 ipcMain.on('feed:typing', (e) => { const id = feedId(e.sender); if (id && playing) { current = id; needKeyboard(id); } });
 
 ipcMain.on('ui:action', (e, action, v) => {
+  if (e.sender === dim?.webContents) {
+    if (action === 'islandRect' && ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(v?.[k]))) { islandDrop.rect = v; placeDrop(); sendState(); }
+    return;
+  }
   if (!windows().some((w) => w.webContents === e.sender)) return;
   const actions = {
     ready: sendState,
@@ -1314,6 +1353,8 @@ ipcMain.on('ui:action', (e, action, v) => {
       scanApps();
     },
     tasksFit: () => fitPopup(tasks, v, 860),
+    islandToggle: () => toggleDrop(),
+    islandFit: () => { if (islandDrop.open && Number.isFinite(v)) { islandDrop.height = Math.min(600, Math.max(60, v)); placeDrop(); } },
     kill: () => kill(v),
     lite: () => { cfg.lite = !cfg.lite; saveCfg(); log(`Lite mode ${cfg.lite ? 'on' : 'off'}`); trim(); scheduleIdleUnload(); sendState(); setTimeout(updateRam, 3500); },
     hide: hideOverlay,
@@ -1556,12 +1597,14 @@ async function checkSystem(force = false) {
   } catch (e) { log('System check failed:', e.message); }
   island.sysChecking = false;
   sendIsland();
+  sendState();
 }
 
 async function checkUpdates() {
   island.update = await updates.check();
   if (island.update.state === 'available') log(`Update available: ${island.update.latest}`);
   sendIsland();
+  sendState();
 }
 async function closeSlotApp() {
   if (!cfg.slot) return;
@@ -1716,9 +1759,12 @@ app.whenReady().then(async () => {
   lock(bar);
   await bar.loadFile(path.join(__dirname, 'bar.html'));
 
-  keys = overlayWindow({ width: 380, height: KEYS_HEIGHT });
+  keys = overlayWindow({ ...KEYS });
   lock(keys);
   await keys.loadFile(path.join(__dirname, 'keys.html'));
+  drop = overlayWindow({ width: 300, height: 36 });
+  lock(drop);
+  await drop.loadFile(path.join(__dirname, 'island.html'));
   tasks = overlayWindow({ width: 300, height: 330 });
   lock(tasks);
   await tasks.loadFile(path.join(__dirname, 'tasks.html'));

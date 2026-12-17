@@ -36,6 +36,8 @@
   #bat.charging { color: #7ee2a8; }
   #ram b { font-size: 10px; letter-spacing: .06em; color: var(--dim); font-weight: 700; }
   #mixerBtn.shown { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); color: var(--ink); }
+  #keysBtn { position: relative; }
+  #keysBtn.dot::after { content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #ffd166; }
   #pin svg { width: 17px; height: 17px; }
 
   /* music player */
@@ -117,7 +119,7 @@
   <button id="mixerBtn" title="Volume mixer: Windows and app volumes" aria-label="Volume mixer"><svg viewBox="0 0 24 24"><path d="M5 20v-5M5 11V4M12 20v-9M12 7V4M19 20v-3M19 13V4M2.5 15h5M9.5 7h5M16.5 17h5"/></svg></button>
   <span id="bat" hidden><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/><rect id="batFill" x="4" y="9" width="13" height="6" rx="1" fill="currentColor" stroke="none"/><path id="batBolt" d="M11 8l-2 4h3l-2 4" stroke="#111" stroke-width="1.6" hidden/></svg><span id="batVal"></span></span>
   <button id="ram" title="Memory: click for details"><b>RAM</b><span id="ramVal">…</span><svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg></button><i class="sep"></i>
-  <button data-a="keys" title="Settings (screen, hotkeys)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
+  <button data-a="keys" id="keysBtn" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
   <button data-a="pin" id="pin" class="feedctl" title="Pin: keep the video on screen while you play. Clicks go to the game. Show / hide key to unpin."><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></svg></button>
   <button data-a="hide" title="Hide overlay"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div id="toast" role="status"></div>

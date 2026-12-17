@@ -27,6 +27,8 @@ const rate = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : b >= 1e3 ? `${M
 overlay.onState((s) => {
   $('vig').style.opacity = s.pinned ? 0 : s.vignette;
   $('island').hidden = !s.island;
+  $('more').setAttribute('class', s.islandDrop.open ? 'open' : '');
+  $('more').style.display = s.pinned ? 'none' : '';
   const n = s.chat?.loaded ? s.chat.unread : 0;
   $('chat').hidden = !n;
   $('chatN').textContent = n > 99 ? '99+' : String(n);
@@ -86,4 +88,8 @@ overlay.onIsland((d) => {
   if (n) $('upd').append(String(n));
   else if (restart) $('upd').append('Restart');
 });
-overlay.send('ready');
+// The clickable layer follows the island's size.
+new ResizeObserver(() => {
+  const r = $('island').getBoundingClientRect();
+  if (r.width) overlay.send('islandRect', { x: r.x, y: r.y, width: r.width, height: r.height });
+}).observe($('island'));

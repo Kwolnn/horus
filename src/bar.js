@@ -23,6 +23,8 @@ overlay.onState((s) => {
   $('trackerDot').hidden = !tr.match;
   $('trackerBtn').title = tr.match ? 'Tracker: LoL match, enemy stats ready' : 'Tracker: game stats';
   slotButton(s.slot);
+  $('keysBtn').classList.toggle('dot', !!s.updates);
+  $('keysBtn').title = s.updates ? 'Settings: updates available' : 'Settings';
   $('mixerBtn').classList.toggle('shown', !!s.mixer);
   $('chatBtn').classList.toggle('loaded', !!c.loaded);
   $('chatBtn').classList.toggle('shown', !!c.shown);

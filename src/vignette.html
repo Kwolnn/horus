@@ -3,7 +3,8 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
   #vig { position: fixed; inset: 0; opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse 70% 70% at 50% 50%, rgba(0,0,0,.45) 0%, rgba(0,0,0,.7) 45%, rgba(0,0,0,.92) 80%, #000 105%); }
-  /* Island: clock, weather, connection, WhatsApp. Click-through (the whole window is). */
+  /* Island: clock, weather, connection, WhatsApp. This whole window is click-through; island.html
+     is the clickable layer on top of it. */
   #island { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; height: 36px; padding: 0 6px; border-radius: 18px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line), 0 8px 24px rgba(0,0,0,.35); color: var(--ink); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #island[hidden] { display: none; }
   #island > span { display: flex; align-items: center; gap: 6px; padding: 0 11px; }
@@ -24,6 +25,8 @@
   #nrate { font-size: 12px; min-width: 132px; }
   #upd svg { width: 15px; height: 15px; }
   #upd.latest { color: #7ee2a8; } #upd.available { color: #ffd166; font-weight: 600; }
+  #more { width: 14px; height: 14px; margin: 0 8px 0 2px; color: var(--dim); transition: transform .15s; }
+  #more.open { transform: rotate(180deg); }
   #chat b { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #25d366; color: #0b141a; font-size: 11px; line-height: 18px; text-align: center; }
   #chat svg { width: 15px; height: 15px; color: #25d366; }
 </style>
@@ -38,5 +41,6 @@
   </span>
   <span id="upd" hidden title=""></span>
   <span id="chat" hidden><svg viewBox="0 0 24 24"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.3-1.2z"/></svg><b id="chatN"></b></span>
+  <svg id="more" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
 </div>
 <script src="vignette.js"></script></html>

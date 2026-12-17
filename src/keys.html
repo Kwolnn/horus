@@ -1,13 +1,27 @@
 <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:">
 <link rel="stylesheet" href="ui.css">
 <style>
-  html { overflow-y: auto; }
-  html, body { height: auto; }
   ::-webkit-scrollbar { display: none; }
-  body { min-height: 100vh; display: flex; flex-direction: column; padding: 8px 18px 14px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+  body { display: flex; flex-direction: column; padding: 8px 18px 14px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
   header { height: 40px; flex: none; display: flex; align-items: center; color: var(--ink); font-size: 15px; -webkit-app-region: drag; }
   header button { margin-right: -8px; }
-  h2 { margin: 10px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--dim); opacity: .8; }
+  main { flex: 1; min-height: 0; display: flex; gap: 18px; }
+  nav { flex: none; width: 130px; display: flex; flex-direction: column; gap: 2px; margin-left: -8px; }
+  nav button { height: 36px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; text-align: left; font-size: 13px; }
+  nav button.now { background: rgba(255, 255, 255, .1); color: var(--ink); }
+  nav i { width: 8px; height: 8px; border-radius: 50%; background: #ffd166; }
+  #pages { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  section { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  #msg { flex: none; min-height: 20px; margin-top: 6px; display: flex; align-items: center; font-weight: 500; line-height: 1.4; }
+  #reset, #sysCheck { align-self: flex-start; flex: none; margin-top: 8px; background: rgba(255, 255, 255, .08); color: var(--ink); }
+  .urow { flex: none; min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 8px; color: var(--ink); }
+  .urow .info { line-height: 1.25; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .urow .info b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .urow .info small { color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .urow .st { margin-left: auto; flex: none; font-size: 12px; color: #7ee2a8; }
+  .urow .st.warn { color: #ffd166; }
+  .urow button { flex: none; height: 24px; padding: 0 9px; font-size: 11px; background: rgba(255,255,255,.07); color: var(--ink); }
+  .hint { margin: 6px 8px; font-weight: 500; }
   .row { height: 38px; display: flex; align-items: center; justify-content: space-between; font-weight: 500; color: var(--ink); }
   .row button { min-width: 140px; background: rgba(255, 255, 255, .08); color: var(--ink); font-weight: 600; }
   .row button:hover { background: rgba(255, 255, 255, .15); }
@@ -19,25 +33,22 @@
   .radio { width: 16px; height: 16px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35); }
   .opt.now { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
   .opt.now .radio { box-shadow: inset 0 0 0 5px #f4f4f7; }
-  #msg { flex: 1; min-height: 24px; display: flex; align-items: center; font-weight: 500; line-height: 1.4; }
   #msg.bad { color: #ffb4a8; }
-  #reset { align-self: flex-start; margin-left: -8px; }
   .toggle { flex: none; height: 40px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; border-radius: 10px; background: rgba(255,255,255,.05); color: var(--ink); }
   .toggle.tall { height: 48px; text-align: left; }
-  .toggle + .toggle { margin-top: 4px; }
   .toggle span { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; }
   .toggle small { color: var(--dim); font-weight: 500; font-size: 11px; }
   .toggle i { flex: none;  width: 32px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.18); position: relative; transition: background .15s; }
   .toggle i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
   .toggle.on i { background: #25d366; }
   .toggle.on i::after { transform: translateX(14px); }
-  #loc { flex: none; height: 40px; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+  #loc { flex: none; height: 40px; display: flex; align-items: center; gap: 6px; }
   #locName { flex: none; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600; }
   #locInput { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 0; border-radius: 9px; background: rgba(255,255,255,.07); color: var(--ink); font: inherit; outline: none; }
   #locInput:focus { box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
   #loc button { background: rgba(255,255,255,.08); color: var(--ink); }
   #mouse { flex: none; height: 40px; padding: 0 12px; justify-content: flex-start; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: rgba(255,255,255,.05); color: var(--ink); }
-  #slotRow { flex: none; height: 48px; margin-top: 4px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: rgba(255,255,255,.05); color: var(--ink); }
+  #slotRow { flex: none; height: 48px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: rgba(255,255,255,.05); color: var(--ink); }
   #slotRow img { border-radius: 5px; width: 22px; height: 22px; flex: none; }
   #slotRow span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   #slotRow b, #slotRow small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
@@ -54,28 +65,45 @@
   [hidden] { display: none !important; }
   #mouse svg { width: 16px; height: 16px; }
 </style>
-<header>Settings<span class="gap"></span><button id="close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-<h2>Screen</h2>
-<div id="screens"></div>
-<h2>App</h2>
+<header>Settings<span class="gap"></span><button id="close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+<main>
+  <nav role="tablist">
+    <button data-tab="general">General</button>
+    <button data-tab="screen">Screen</button>
+    <button data-tab="apps">Apps</button>
+    <button data-tab="sound">Sound</button>
+    <button data-tab="hotkeys">Hotkeys</button>
+    <button data-tab="updates">Updates<i id="updDot" hidden></i></button>
+  </nav>
+  <div id="pages">
+    <section id="general">
 <button id="autostart" class="toggle"><span>Start with Windows<small>Runs in the tray, no window opens</small></span><i></i></button>
-<div id="slotRow"><img id="slotIcon" alt="" hidden><span><b id="slotName"></b><small id="slotHint"></small></span><button id="slotPick"></button><button id="slotRemove" title="Remove from the bar" aria-label="Remove from the bar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-<h2>Island</h2>
-<button id="island" class="toggle"><span>Clock, weather and connection at the top</span><i></i></button>
-<div id="loc"><span id="locName"></span><input id="locInput" placeholder="City" maxlength="80"><button id="locSet">Set</button><button id="locDetect" title="Look up your city once from your IP address">Detect</button></div>
-<h2>Ads</h2>
+<button id="lite" class="toggle tall"><span>Lite mode<small>Only the feed you watch stays loaded, uses less memory</small></span><i></i></button>
 <button id="adblock" class="toggle tall"><span>Ad blocker<small>Turn on after signing in: it can break sign-in pages</small></span><i></i></button>
-<h2>Music</h2>
-<button id="musicDuck" class="toggle tall"><span>Pause music when a video has sound<small>Off: both play, set each volume on the bar</small></span><i></i></button>
-<h2>WhatsApp</h2>
-<button id="chatSound" class="toggle"><span>Message sound</span><i></i></button>
-<button id="chatMedia" class="toggle"><span>Microphone and camera</span><i></i></button>
-<h2>Mouse</h2>
+<button id="island" class="toggle tall"><span>Island<small>Clock, weather and connection at the top; click it for details</small></span><i></i></button>
+<div id="loc"><span id="locName"></span><input id="locInput" placeholder="City" maxlength="80"><button id="locSet">Set</button><button id="locDetect" title="Look up your city once from your IP address">Detect</button></div>
 <button id="mouse"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg><span>Mouse settings (OpenMouse)</span></button>
-<h2>Hotkeys</h2>
-<div id="rows"></div>
-<div id="msg" role="status"></div>
+    </section>
+    <section id="screen"><div id="screens"></div></section>
+    <section id="apps">
+<div id="slotRow"><img id="slotIcon" alt="" hidden><span><b id="slotName"></b><small id="slotHint"></small></span><button id="slotPick"></button><button id="slotRemove" title="Remove from the bar" aria-label="Remove from the bar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<button id="chatMedia" class="toggle tall"><span>WhatsApp microphone and camera<small>For voice messages and photos</small></span><i></i></button>
+    </section>
+    <section id="sound">
+<button id="musicDuck" class="toggle tall"><span>Pause music when a video has sound<small>Off: both play, set each volume on the bar</small></span><i></i></button>
+<button id="chatSound" class="toggle tall"><span>WhatsApp message sound<small>A short, quiet chime for new messages</small></span><i></i></button>
+    </section>
+    <section id="hotkeys"><div id="rows"></div>
 <button id="reset">Reset hotkeys to default</button>
+    </section>
+    <section id="updates">
+<div class="urow"><span class="info"><b>Horus</b><small id="vNum"></small></span><span id="vState" class="st"></span><button id="vGet" hidden>Get</button></div>
+<div id="sys"><p class="hint">Checks 2 minutes after start, then every 6 hours.</p></div>
+<button id="sysCheck">Check now</button>
+    </section>
+    <div id="msg" role="status"></div>
+  </div>
+</main>
 <div id="picker" hidden>
   <header>Pick an app<span class="gap"></span><button id="pickClose" title="Back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <input id="pickSearch" placeholder="Search" maxlength="80" aria-label="Search apps">

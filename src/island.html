@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { display: flex; flex-direction: column; align-items: center; }
+  /* Sits exactly over the island, which is drawn by the click-through vignette window. */
+  #hit { flex: none; width: 100%; height: 36px; padding: 0; border-radius: 18px; }
+  #hit:hover { background: rgba(255, 255, 255, .06); }
+  #hit:active { transform: none; }
+  #panel { flex: none; width: 340px; margin-top: 8px; padding: 6px 14px 12px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+  #panel[hidden] { display: none; }
+  h3 { display: flex; align-items: center; height: 34px; margin: 0; padding: 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  #speed { height: 26px; background: rgba(255, 255, 255, .08); color: var(--ink); }
+  #nHint { margin: 4px 8px 0; font-size: 11px; line-height: 1.4; }
+  #nHint:empty { display: none; }
+</style>
+<button id="hit" title="Connection details" aria-label="Connection details" aria-expanded="false"></button>
+<div id="panel" hidden>
+  <h3>Connection</h3>
+  <div class="nrow"><span>Router</span><span id="nRouter" class="nval">…</span></div>
+  <div class="nrow"><span>Internet</span><span id="nNet" class="nval">…</span></div>
+  <div class="nrow"><span>Last drop</span><span id="nDrop" class="nval">none</span></div>
+  <div class="nrow"><button id="speed">Speed test</button><span id="nSpeed" class="nval"></span></div>
+  <p id="nHint"></p>
+</div>
+<script src="island.js"></script></html>

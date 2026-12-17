@@ -93,8 +93,71 @@ $('musicDuck').onclick = () => overlay.send('musicDuck');
 overlay.onState((s) => $('musicDuck').classList.toggle('on', !!s.music?.duck));
 $('chatSound').onclick = () => overlay.send('chatSound');
 overlay.onState((s) => $('chatSound').classList.toggle('on', !!s.chat?.sound));
+overlay.onState((s) => { $('lite').classList.toggle('on', !!s.lite); $('updDot').hidden = !s.updates; });
+$('lite').onclick = () => overlay.send('lite');
 $('mouse').onclick = () => overlay.send('mouse');
 $('reset').onclick = async () => { recording = null; await overlay.resetKeys(); say('Hotkeys reset to default.'); };
+// Tabs. The last one used stays open until the app restarts.
+function openTab(name) {
+  if (recording) stop();
+  for (const b of document.querySelectorAll('nav button')) {
+    b.classList.toggle('now', b.dataset.tab === name);
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  }
+  for (const p of document.querySelectorAll('section')) p.hidden = p.id !== name;
+  say('');
+}
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => openTab(b.dataset.tab);
+
+// Updates: Windows Update, graphics drivers, CPU / BIOS.
+let lastSys = 0;
+function urow(title, sub, state, warn, btn, action, arg) {
+  const row = document.createElement('div');
+  row.className = 'urow';
+  const info = document.createElement('span');
+  info.className = 'info';
+  const b = document.createElement('b');
+  b.textContent = title;
+  info.append(b);
+  if (sub) { const s = document.createElement('small'); s.textContent = sub; s.title = sub; info.append(s); }
+  row.append(info);
+  if (state) { const st = document.createElement('span'); st.className = `st${warn ? ' warn' : ''}`; st.textContent = state; row.append(st); }
+  if (btn) { const x = document.createElement('button'); x.textContent = btn; x.onclick = () => overlay.send(action, arg); row.append(x); }
+  return row;
+}
+const yearOf = (d) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '');
+overlay.onIsland((d) => {
+  $('sysCheck').disabled = !!d.sysChecking;
+  $('sysCheck').textContent = d.sysChecking ? 'Checking…' : 'Check now';
+  const s = d.system;
+  if (!s || s.at === lastSys) return;
+  lastSys = s.at;
+  const rows = [];
+  const w = s.windows;
+  if (!w.ok) rows.push(urow('Windows Update', 'Could not check', 'Error', true, 'Open', 'openWU'));
+  else if (w.updates.length) rows.push(urow('Windows Update', w.updates.map((u) => u.title).join(', '), `${w.updates.length} ${w.updates.length === 1 ? 'update' : 'updates'}`, true, 'Open', 'openWU'));
+  else rows.push(urow('Windows Update', w.reboot ? 'Restart to finish installing' : '', w.reboot ? 'Restart' : 'Up to date', w.reboot));
+  for (const g of s.gpus) {
+    const name = g.name.replace(/\((R|TM)\)/g, '').replace(/^NVIDIA /, '');
+    const sub = `Driver ${g.version}${g.date ? ` · ${yearOf(g.date)}` : ''}`;
+    if (g.state === 'update') rows.push(urow(name, sub, `${g.latest} available`, true, 'Get', 'openDriver', g.name));
+    else if (g.state === 'old') rows.push(urow(name, sub, 'May be outdated', true, 'Check', 'openDriver', g.name));
+    else rows.push(urow(name, sub, 'Up to date'));
+  }
+  if (s.cpu) rows.push(urow(s.cpu.replace(/\((R|TM)\)/g, ''), `BIOS ${s.bios.version || '?'}${s.bios.date ? ` · ${yearOf(s.bios.date)}` : ''} · updates via Windows Update / ${(s.bios.maker || 'PC maker').split(/[ ,]/)[0]}`));
+  $('sys').replaceChildren(...rows);
+});
+$('sysCheck').onclick = () => overlay.send('sysCheck');
+overlay.onIsland(({ update: u }) => {
+  if (!u) return;
+  $('vNum').textContent = `v${u.version}`;
+  $('vState').className = `st${u.state === 'latest' ? '' : ' warn'}`;
+  $('vState').textContent = { off: '', latest: 'Up to date', available: `v${u.latest} available`, error: 'Check failed' }[u.state] || '';
+  $('vGet').hidden = u.state !== 'available';
+});
+$('vGet').onclick = () => overlay.send('openUpdate');
+
 // App button on the bar: one app from the Start menu.
 overlay.onState(({ slot }) => {
   $('slotIcon').hidden = !slot?.icon;
@@ -158,6 +221,5 @@ function renderScreens(list, locked) {
 }
 
 overlay.onState((s) => { hotkeys = s.hotkeys; render(); renderScreens(s.displays, s.displayLocked); });
-overlay.onToast(() => {});
-say(HELP);
+openTab('general');
 overlay.send('ready');
