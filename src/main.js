@@ -8,6 +8,7 @@ const youtube = require('./youtube-login');
 const netmon = require('./net');
 const weather = require('./weather');
 const procs = require('./procs');
+const audio = require('./audio');
 const updates = require('./updates');
 const sysupdates = require('./sysupdates');
 const gameStats = require('./tracker');
@@ -42,7 +43,7 @@ app.commandLine.appendSwitch('disable-direct-composition-video-overlays');
 const HEAD = 36;      // panel header
 const FOOT = 10;      // panel bottom grip
 const PAGE_WIDTH = 520; // sites look right at this width; narrower panels zoom the page out
-const BAR = { width: 1220, height: 64 };
+const BAR = { width: 1256, height: 64 };
 const PARK_MS = 4000;
 
 const cfgFile = path.join(app.getPath('userData'), 'overlay.json');
@@ -67,7 +68,7 @@ const cfg = config.load(cfgFile);
 cfg.order = cfg.order.filter((id) => PLATFORMS[id]);
 if (!cfg.order.length) cfg.order = Object.keys(PLATFORMS);
 
-let ses, bar, dim, keys, tasks, tray;
+let ses, bar, dim, keys, tasks, mixer, tray;
 let open = false;
 let playing = false;  // true: keyboard and mouse belong to the game, panels don't steal focus
 let gameMode = false; // an exclusive fullscreen game was in front: never take focus so it doesn't minimize
@@ -81,12 +82,13 @@ const enabled = () => cfg.order.filter((id) => !cfg.disabled.includes(id));
 const feed = (id) => panels.get(id)?.view.webContents;
 const feedId = (wc) => [...panels].find(([, p]) => p.view.webContents === wc)?.[0];
 const needsLogin = (id) => PLATFORMS[id].login.test(feed(id)?.getURL() || '');
-const windows = () => [bar, keys, tasks, music.win, chat.win, tracker.win, ...[...panels.values()].map((p) => p.win)].filter((w) => w && !w.isDestroyed());
+const windows = () => [bar, keys, tasks, mixer, music.win, chat.win, tracker.win, ...[...panels.values()].map((p) => p.win)].filter((w) => w && !w.isDestroyed());
 const toast = (text, id) => (id && panels.has(id) ? panels.get(id).win : bar).webContents.send('ui:toast', text);
 
 function sendState() {
   const s = {
     platforms: cfg.order.map((id) => ({ id, label: PLATFORMS[id].label, on: !cfg.disabled.includes(id), login: panels.has(id) && needsLogin(id) })),
+    mixer: !!mixer?.isVisible(),
     current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, island: cfg.island !== false, location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
     displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, name: displayName(d, i), chosen: chosenDisplay()?.id === d.id })),
     displayLocked: !!chosenDisplay(),
@@ -799,6 +801,7 @@ function refresh() {
   }
   if (open && !playing && hadFocus) panels.get(current)?.win.focus();
   if (open && music.win?.isVisible()) music.win.moveTop(); // keep the video panel from covering the music page
+  if (open && mixer?.isVisible()) mixer.moveTop();
   if (open && !pinned) bar.moveTop();
   duck();
   sendState();
@@ -983,6 +986,7 @@ function hideOverlay() {
   recording = false;
   keys.hide();
   tasks.hide();
+  hideMixer();
   applyKeys();
   if (had) foreground.restore();
   refresh();
@@ -1007,6 +1011,7 @@ function pin() {
   pinned = true;
   keys.hide();
   tasks.hide();
+  hideMixer();
   bar.hide();
   music.win?.hide();
   chat.win?.hide();
@@ -1142,6 +1147,7 @@ function closeKeys() {
 }
 
 function openKeys() {
+  hideMixer();
   const b = bar.getBounds();
   const [w, h] = keys.getSize();
   keys.setBounds({ x: Math.round(b.x + (b.width - w) / 2), y: b.y - h - 12, width: w, height: h });
@@ -1204,6 +1210,9 @@ ipcMain.on('ui:action', (e, action, v) => {
     vignette: () => { cfg.vignette = Math.min(1, Math.max(0, Number(v) || 0)); applyVignette(); saveCfg(); },
     pin,
     tasks: () => toggleTasks(v),
+    mixer: () => toggleMixer(v),
+    mixerSet: () => setMixer(v),
+    mixerFit: () => fitPopup(mixer, v, 620),
     scan: () => scanApps(),
     sysCheck: () => checkSystem(true),
     openWU: () => shell.openExternal('ms-settings:windowsupdate'),
@@ -1217,11 +1226,7 @@ ipcMain.on('ui:action', (e, action, v) => {
       if (r.left) tasks.webContents.send('ui:toast', `${g.name} needs admin rights to close`);
       scanApps();
     },
-    tasksFit: () => {
-      const h = Math.round(Math.min(860, Math.max(160, Number(v) || 0)));
-      const b = tasks.getBounds();
-      if (h !== b.height) tasks.setBounds({ x: b.x, y: b.y + b.height - h, width: b.width, height: h });
-    },
+    tasksFit: () => fitPopup(tasks, v, 860),
     kill: () => kill(v),
     lite: () => { cfg.lite = !cfg.lite; saveCfg(); log(`Lite mode ${cfg.lite ? 'on' : 'off'}`); trim(); scheduleIdleUnload(); sendState(); setTimeout(updateRam, 3500); },
     hide: hideOverlay,
@@ -1367,15 +1372,79 @@ function updateRam() {
   if (tasks?.isVisible()) tasks.webContents.send('ui:ram', msg);
 }
 
+// Small windows above a button on the bar. x: the button's center, in the bar's own (zoomed) pixels.
+function showPopup(win, x) {
+  const b = bar.getBounds();
+  const [w, h] = win.getSize();
+  const cx = Number.isFinite(x) ? b.x + x * bar.webContents.getZoomFactor() : b.x + b.width - 200;
+  win.setBounds({ x: Math.round(Math.min(b.x + b.width - w, Math.max(b.x, cx - w / 2))), y: b.y - h - 10, width: w, height: h });
+  win.showInactive();
+  win.moveTop();
+}
+// Grow / shrink a popup to its content, keeping its bottom edge above the bar.
+function fitPopup(win, height, max) {
+  const h = Math.round(Math.min(max, Math.max(160, Number(height) || 0)));
+  const b = win.getBounds();
+  if (h !== b.height) win.setBounds({ x: b.x, y: b.y + b.height - h, width: b.width, height: h });
+}
+
+// ---------- volume mixer ----------
+// Windows' audio is read only while the mixer is open.
+let mixerTimer = null;
+const appIcons = new Map(); // exe path -> data URL ('' while loading or if it has none)
+function appIcon(file) {
+  if (file && !appIcons.has(file)) {
+    appIcons.set(file, '');
+    app.getFileIcon(file, { size: 'normal' }).then((i) => { if (!i.isEmpty()) { appIcons.set(file, i.toDataURL()); sendMixer(); } }).catch(() => {});
+  }
+  return appIcons.get(file) || '';
+}
+let mixerError = '';
+function mixerFailed(e) {
+  if (e.message !== mixerError) log('Volume mixer:', e.message); // the same error repeats every second
+  mixerError = e.message;
+}
+function sendMixer() {
+  if (!mixer?.isVisible()) return;
+  let m = null;
+  try {
+    m = audio.list();
+    if (m) m.apps = m.apps.map(({ file, ...a }) => ({ ...a, icon: appIcon(file) }));
+  } catch (e) { mixerFailed(e); }
+  mixer.webContents.send('ui:mixer', m);
+}
+function setMixer(v) {
+  if (typeof v?.key !== 'string') return;
+  const change = {};
+  if (Number.isFinite(v.volume)) {
+    change.volume = Math.min(1, Math.max(0, v.volume));
+    if (change.volume > 0) change.muted = false;
+  } else if (typeof v.muted === 'boolean') change.muted = v.muted;
+  else return;
+  try { audio.set(v.key, change); } catch (e) { mixerFailed(e); }
+}
+function hideMixer() {
+  clearInterval(mixerTimer);
+  if (!mixer?.isVisible()) return;
+  mixer.hide();
+  sendState();
+}
+function toggleMixer(x) {
+  if (mixer.isVisible() || !open) return hideMixer();
+  tasks.hide();
+  if (keys.isVisible()) closeKeys();
+  showPopup(mixer, x);
+  sendMixer();
+  clearInterval(mixerTimer);
+  mixerTimer = setInterval(sendMixer, 1000);
+  sendState();
+}
+
 // Memory popup above the RAM chip on the bar.
 function toggleTasks(x) {
   if (tasks.isVisible() || !open) return tasks.hide();
-  const b = bar.getBounds();
-  const [w, h] = tasks.getSize();
-  const cx = Number.isFinite(x) ? b.x + x : b.x + b.width - 200;
-  tasks.setBounds({ x: Math.round(Math.min(b.x + b.width - w, Math.max(b.x, cx - w / 2))), y: b.y - h - 10, width: w, height: h });
-  tasks.showInactive();
-  tasks.moveTop();
+  hideMixer();
+  showPopup(tasks, x);
   updateRam();
   sendIsland();
   scanApps();
@@ -1548,6 +1617,9 @@ app.whenReady().then(async () => {
   tasks = overlayWindow({ width: 300, height: 330 });
   lock(tasks);
   await tasks.loadFile(path.join(__dirname, 'tasks.html'));
+  mixer = overlayWindow({ width: 300, height: 330 });
+  lock(mixer);
+  await mixer.loadFile(path.join(__dirname, 'mixer.html'));
 
   const ads = await setupAdblock(); // must be ready before the pages load
   // Pages load when the overlay opens, only the ones needed (refresh > trim).

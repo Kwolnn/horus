@@ -79,9 +79,24 @@ function load() {
   return k;
 }
 
+// Full path of a process's exe, '' if it can't be read.
+function imagePath(pid) {
+  if (!load()) return '';
+  const h = k.open(0x1000, 0, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+  if (!h) return '';
+  try {
+    const buf = Buffer.alloc(2048);
+    const n = [1024];
+    return k.imagePath(h, 0, buf, n) ? buf.toString('utf16le', 0, n[0] * 2) : '';
+  } finally {
+    k.close(h);
+  }
+}
+
 // Readable product name from the exe's version info ("OMEN Gaming Hub" instead of OmApSvcBroker).
 let ver = null;
-function describe(pid) {
+function describeFile(file) {
+  if (!file) return '';
   try {
     if (!ver) {
       const v = koffi.load('version.dll');
@@ -90,17 +105,6 @@ function describe(pid) {
         info: v.func('int __stdcall GetFileVersionInfoW(str16 file, uint32_t zero, uint32_t len, void *data)'),
         query: v.func('int __stdcall VerQueryValueW(void *block, str16 sub, _Out_ void **out, _Out_ uint32_t *len)'),
       };
-    }
-    const h = k.open(0x1000, 0, pid);
-    if (!h) return '';
-    let file;
-    try {
-      const buf = Buffer.alloc(2048);
-      const n = [1024];
-      if (!k.imagePath(h, 0, buf, n)) return '';
-      file = buf.toString('utf16le', 0, n[0] * 2);
-    } finally {
-      k.close(h);
     }
     const size = ver.size(file, null);
     if (!size) return '';
@@ -184,7 +188,7 @@ async function scan(skip = new Set()) {
   const list = [...merged.values()].map((g) => ({ ...g, mb: Math.round(g.mb), cpu: Math.round(g.cpu * 10) / 10, known: !!g.why }));
   const unneeded = list.filter((g) => g.known).sort((x, y) => y.mb - x.mb);
   const heavy = list.filter((g) => !g.known && (g.mb >= 150 || g.cpu >= 2)).sort((x, y) => y.mb + y.cpu * 50 - (x.mb + x.cpu * 50)).slice(0, 6);
-  for (const g of heavy) { const d = describe(g.pids[0]); if (d) g.name = d; }
+  for (const g of heavy) { const d = describeFile(imagePath(g.pids[0])); if (d) g.name = d; }
   return { unneeded, heavy, at: Date.now() };
 }
 
@@ -205,4 +209,4 @@ function closeApp(pids) {
   });
 }
 
-module.exports = { scan, closeApp };
+module.exports = { scan, closeApp, imagePath, describeFile };

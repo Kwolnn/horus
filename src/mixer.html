@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:">
+<link rel="stylesheet" href="ui.css">
+<style>
+  html, body { height: auto; }
+  html { overflow-y: auto; }
+  ::-webkit-scrollbar { display: none; }
+  body { display: flex; flex-direction: column; padding: 6px 14px 12px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+  header { height: 38px; flex: none; display: flex; align-items: center; color: var(--ink); font-size: 14px; }
+  header button { margin-left: auto; width: 26px; height: 26px; min-width: 0; padding: 0; color: var(--dim); }
+  h3 { margin: 12px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--dim); }
+  #apps { display: flex; flex-direction: column; gap: 2px; }
+  .row { height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 8px; border-radius: 9px; --fill: var(--c); }
+  .row:hover { background: rgba(255, 255, 255, .05); }
+  .row > img, .row > svg { width: 22px; height: 22px; flex: none; color: var(--dim); }
+  .row .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .row .top { display: flex; gap: 8px; color: var(--ink); line-height: 1.25; }
+  .row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .pct { margin-left: auto; flex: none; color: var(--dim); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .row input { width: 100%; }
+  .row button { width: 30px; flex: none; padding: 0; color: var(--dim); }
+  .row.muted { --fill: #6d6d7a; }
+  .row.muted button { color: #ff8a8a; }
+  .row.muted .name { color: var(--dim); }
+  .hint { margin: 4px 8px; color: var(--dim); font-size: 11px; line-height: 1.4; }
+  [hidden] { display: none !important; }
+</style>
+<header>Volume mixer<button id="close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+<div id="master"></div>
+<h3>Apps</h3>
+<div id="apps"></div>
+<p id="hint" class="hint">Loading…</p>
+<script src="mixer.js"></script></html>

@@ -23,6 +23,7 @@ Change them and pick a screen in Settings (gear on the bar).
 - Pin (on the bar, or Ctrl+Shift+P) keeps the video on screen while you play; clicks go to the game.
 - YouTube sign-in: click "Sign in" on YouTube, or tray > "Sign in to YouTube". If Google refuses, tray > "Import YouTube cookies" (export them from a Firefox private window).
 - Click the RAM number on the bar: memory, connection (router vs internet), speed test, and Speed up (close background apps you don't need).
+- Volume mixer (sliders icon on the bar): the Windows volume and the volume of each app, so you can turn the game down or Discord up without leaving the game.
 - Tracker (bar chart icon): op.gg / tracker.gg / csstats in one panel. In a LoL match it opens the enemy team's op.gg stats by itself.
 - Logs: `%APPDATA%\Horus\log.txt`
 

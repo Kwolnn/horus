@@ -22,6 +22,7 @@ overlay.onState((s) => {
   $('trackerBtn').classList.toggle('shown', !!tr.shown);
   $('trackerDot').hidden = !tr.match;
   $('trackerBtn').title = tr.match ? 'Tracker: LoL match, enemy stats ready' : 'Tracker: game stats';
+  $('mixerBtn').classList.toggle('shown', !!s.mixer);
   $('chatBtn').classList.toggle('loaded', !!c.loaded);
   $('chatBtn').classList.toggle('shown', !!c.shown);
   $('chatBadge').hidden = !c.unread;
@@ -87,7 +88,8 @@ overlay.send('ready');
 
 // Memory used by the app; hover for a per-feed breakdown.
 overlay.onRam((r) => { $('ramVal').textContent = r.text; });
-$('ram').onclick = () => { const r = $('ram').getBoundingClientRect(); overlay.send('tasks', r.x + r.width / 2); };
+// Popups open above the button that was clicked.
+for (const [id, action] of [['ram', 'tasks'], ['mixerBtn', 'mixer']]) $(id).onclick = () => { const r = $(id).getBoundingClientRect(); overlay.send(action, r.x + r.width / 2); };
 
 // Laptop battery. Hidden on PCs without one.
 (async () => {
