@@ -40,6 +40,18 @@ overlay.onIsland(({ perf: p }) => {
   fit();
 });
 
+// One speed test result. Games and Steam show MB/s, so that's given too.
+function tile(id, mbit, running, pct) {
+  const el = $(id);
+  const known = Number.isFinite(mbit);
+  el.classList.toggle('empty', !known);
+  el.classList.toggle('run', !!running);
+  el.classList.toggle('wait', !!running && pct === undefined);
+  el.style.setProperty('--v', pct ?? 0);
+  el.querySelector('b').textContent = known ? (mbit >= 100 ? Math.round(mbit) : mbit) : '–';
+  el.querySelector('small').textContent = known ? `${(mbit / 8).toFixed(1)} MB/s` : '';
+}
+
 // Network: router vs internet tells a Wi-Fi / cable problem from a provider problem.
 const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
 const line = (x) => (x ? (x.last === null ? 'no reply' : `${x.last} ms${x.loss ? ` · ${x.loss}% loss` : ''}${x.jitter >= 15 ? ` · jitter ${x.jitter}` : ''}`) : 'unknown');
@@ -52,12 +64,17 @@ overlay.onIsland((d) => {
     $('nNet').className = `nval ${n.state}`;
     $('nDrop').textContent = n.lastDrop ? `${ago(n.lastDrop.at)}, ${n.lastDrop.secs}s (${n.lastDrop.where === 'router' ? 'Wi-Fi / cable' : 'provider'})` : 'none';
     const routerBad = n.router && (n.router.last === null || n.router.loss >= 5);
-    $('nHint').textContent = routerBad ? 'Your router is dropping packets too: likely Wi-Fi or cable. Try a cable or move closer to the router.'
+    // The test fills the line, which disturbs the ping for the 60 s the numbers cover.
+    const tested = d.speed?.running || Date.now() - (d.speed?.at || 0) < 60000;
+    $('nHint').textContent = tested ? (n.state === 'good' ? '' : 'Ping is unsteady because of the speed test, it settles in a minute.')
+      : routerBad ? 'Your router is dropping packets too: likely Wi-Fi or cable. Try a cable or move closer to the router.'
       : n.state !== 'good' ? 'Router is fine but the internet is unstable: likely your provider or line.' : '';
   }
   const sp = d.speed;
   $('speed').disabled = !!sp?.running;
-  $('nSpeed').textContent = !sp ? '' : sp.running ? `testing ${sp.running}…` : sp.error ? 'failed' : `↓ ${sp.down}  ↑ ${sp.up} Mbit/s`;
+  $('speed').textContent = !sp ? 'Start' : sp.running ? 'Testing…' : sp.error ? 'Failed, try again' : 'Test again';
+  tile('tDown', sp?.down, sp?.running === 'download', sp?.pct);
+  tile('tUp', sp?.up, sp?.running === 'upload');
   fit();
 });
 $('speed').onclick = () => overlay.send('speedTest');

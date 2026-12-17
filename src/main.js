@@ -1427,7 +1427,7 @@ ipcMain.on('ui:action', (e, action, v) => {
       island.speed = { running: 'download' };
       sendIsland();
       try {
-        const r = await netmon.speedTest((step) => { island.speed = { running: step }; sendIsland(); });
+        const r = await netmon.speedTest((step) => { island.speed = step; sendIsland(); });
         island.speed = { ...r, at: Date.now() };
         log(`Speed test: ${r.down} Mbit/s down, ${r.up} Mbit/s up`);
       } catch (e) { island.speed = { error: true }; log('Speed test failed:', e.message); }

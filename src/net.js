@@ -135,18 +135,28 @@ function start(onUpdate, onEvent) {
 }
 
 // Download / upload speed in Mbit/s against Cloudflare's public speed test.
+// progress({ running, down, pct }): down is live while downloading, then the final number.
 async function speedTest(progress = () => {}) {
   const mbps = (bytes, ms) => Math.round(((bytes * 8) / (ms / 1000) / 1e6) * 10) / 10;
-  progress('download');
+  const size = 25e6;
+  progress({ running: 'download' });
   let t = Date.now();
-  const res = await fetch('https://speed.cloudflare.com/__down?bytes=25000000', { cache: 'no-store' });
-  let got = 0;
-  for await (const chunk of res.body) got += chunk.length;
+  const res = await fetch(`https://speed.cloudflare.com/__down?bytes=${size}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`); // e.g. too many tests in a row
+  let got = 0, shown = t;
+  for await (const chunk of res.body) {
+    got += chunk.length;
+    const now = Date.now();
+    if (now - shown < 150) continue;
+    shown = now;
+    progress({ running: 'download', down: mbps(got, now - t), pct: Math.round((got / size) * 100) });
+  }
   const down = mbps(got, Date.now() - t);
-  progress('upload');
+  progress({ running: 'upload', down });
   const body = Buffer.alloc(8e6, 0x61);
   t = Date.now();
-  await fetch('https://speed.cloudflare.com/__up', { method: 'POST', body, headers: { 'content-type': 'application/octet-stream' } });
+  const sent = await fetch('https://speed.cloudflare.com/__up', { method: 'POST', body, headers: { 'content-type': 'application/octet-stream' } });
+  if (!sent.ok) throw new Error(`HTTP ${sent.status}`);
   const up = mbps(body.length, Date.now() - t);
   return { down, up };
 }
