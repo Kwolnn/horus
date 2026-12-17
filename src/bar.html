@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src https:">
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src https: data:">
 <link rel="stylesheet" href="ui.css">
 <style>
   body { padding: 6px; }
@@ -47,6 +47,11 @@
   #chatBtn.shown { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); }
   #chatBadge { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #25d366; color: #0b141a; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; }
   #chatBadge[hidden] { display: none; }
+  #slotBtn { width: 38px; height: 36px; padding: 0; border-radius: 11px; }
+  #slotBtn img { width: 21px; height: 21px; border-radius: 5px; opacity: .8; transition: opacity .15s; }
+  #slotBtn:hover img, #slotBtn.shown img { opacity: 1; }
+  #slotBtn.shown { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); }
+  #slotBtn[hidden] { display: none; }
   #trackerBtn { position: relative; width: 38px; height: 36px; border-radius: 11px; color: var(--dim); }
   #trackerBtn svg { width: 19px; height: 19px; stroke-width: 2.4; }
   #trackerBtn:hover, #trackerBtn.loaded { color: var(--c); }
@@ -88,6 +93,7 @@
 <div id="shell">
   <div id="apps"></div>
   <button id="chatBtn" data-a="chat" data-p="whatsapp" title="WhatsApp"><svg viewBox="0 0 24 24"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.3-1.2z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.3-1.7-1-1 .8c-1-.4-1.9-1.3-2.3-2.3l.8-1-1-1.7z" fill="currentColor" stroke="none"/></svg><span id="chatBadge" hidden></span></button>
+  <button id="slotBtn" data-a="slot" hidden></button>
   <button id="trackerBtn" data-a="tracker" data-p="tracker" title="Tracker: game stats"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span id="trackerDot" hidden></span></button><i class="sep"></i>
   <button data-a="mute" class="feedctl" title="Mute / unmute videos"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M17 9a4 4 0 010 6"/></svg></button>
   <input type="range" id="vol" class="feedctl" min="0" max="100" step="5" aria-label="Video volume"><i class="sep feedctl"></i>

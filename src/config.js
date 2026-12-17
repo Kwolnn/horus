@@ -36,6 +36,7 @@ const DEFAULTS = {
   musicDuck: false,   // pause music while a video has sound (off: both play, user sets the two volumes)
   chatMedia: false,        // allow WhatsApp to use the microphone / camera         // quiet sound on new WhatsApp messages           // null: whichever screen you're on; { id, key }: locked to one screen
   singleBounds: null,
+  slot: null,              // the app on the bar, picked in Settings: { name, id (Start menu id), exe }
 };
 
 function load(file) {

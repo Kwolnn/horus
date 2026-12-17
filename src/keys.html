@@ -1,7 +1,10 @@
-<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src data:">
 <link rel="stylesheet" href="ui.css">
 <style>
-  body { display: flex; flex-direction: column; padding: 8px 18px 14px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+  html { overflow-y: auto; }
+  html, body { height: auto; }
+  ::-webkit-scrollbar { display: none; }
+  body { min-height: 100vh; display: flex; flex-direction: column; padding: 8px 18px 14px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
   header { height: 40px; flex: none; display: flex; align-items: center; color: var(--ink); font-size: 15px; -webkit-app-region: drag; }
   header button { margin-right: -8px; }
   h2 { margin: 10px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--dim); opacity: .8; }
@@ -34,6 +37,21 @@
   #locInput:focus { box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
   #loc button { background: rgba(255,255,255,.08); color: var(--ink); }
   #mouse { flex: none; height: 40px; padding: 0 12px; justify-content: flex-start; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: rgba(255,255,255,.05); color: var(--ink); }
+  #slotRow { flex: none; height: 48px; margin-top: 4px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: rgba(255,255,255,.05); color: var(--ink); }
+  #slotRow img { border-radius: 5px; width: 22px; height: 22px; flex: none; }
+  #slotRow span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  #slotRow b, #slotRow small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+  #slotRow b { font-weight: 600; }
+  #slotRow small { color: var(--dim); font-weight: 500; font-size: 11px; }
+  #slotRow button { flex: none; background: rgba(255,255,255,.08); color: var(--ink); }
+  #slotRow button:hover { background: rgba(255,255,255,.15); }
+  #picker { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; padding: 8px 18px 14px; border-radius: 16px; background: linear-gradient(180deg, #1c1c24, #0e0e13); box-shadow: inset 0 0 0 1px var(--line); }
+  #pickSearch { flex: none; height: 34px; margin-bottom: 8px; padding: 0 12px; border: 0; border-radius: 9px; background: rgba(255,255,255,.07); color: var(--ink); font: inherit; outline: none; }
+  #pickSearch:focus { box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+  #pickList { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  #pickList button { flex: none; height: 34px; padding: 0 12px; display: block; text-align: left; color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pickList p { margin: 8px 12px; font-weight: 500; }
+  [hidden] { display: none !important; }
   #mouse svg { width: 16px; height: 16px; }
 </style>
 <header>Settings<span class="gap"></span><button id="close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
@@ -41,6 +59,7 @@
 <div id="screens"></div>
 <h2>App</h2>
 <button id="autostart" class="toggle"><span>Start with Windows<small>Runs in the tray, no window opens</small></span><i></i></button>
+<div id="slotRow"><img id="slotIcon" alt="" hidden><span><b id="slotName"></b><small id="slotHint"></small></span><button id="slotPick"></button><button id="slotRemove" title="Remove from the bar" aria-label="Remove from the bar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <h2>Island</h2>
 <button id="island" class="toggle"><span>Clock, weather and connection at the top</span><i></i></button>
 <div id="loc"><span id="locName"></span><input id="locInput" placeholder="City" maxlength="80"><button id="locSet">Set</button><button id="locDetect" title="Look up your city once from your IP address">Detect</button></div>
@@ -57,4 +76,9 @@
 <div id="rows"></div>
 <div id="msg" role="status"></div>
 <button id="reset">Reset hotkeys to default</button>
+<div id="picker" hidden>
+  <header>Pick an app<span class="gap"></span><button id="pickClose" title="Back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <input id="pickSearch" placeholder="Search" maxlength="80" aria-label="Search apps">
+  <div id="pickList"></div>
+</div>
 <script src="keys.js"></script></html>

@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('overlay', {
   record: (on) => ipcRenderer.invoke('keys:record', on),
   setKey: (name, key) => ipcRenderer.invoke('keys:set', name, key),
   resetKeys: () => ipcRenderer.invoke('keys:reset'),
+  listApps: () => ipcRenderer.invoke('slot:list'),
   onState: (fn) => ipcRenderer.on('ui:state', (_e, s) => fn(s)),
   onToast: (fn) => ipcRenderer.on('ui:toast', (_e, t) => fn(t)),
   onIsland: (fn) => ipcRenderer.on('ui:island', (_e, d) => fn(d)),

@@ -22,6 +22,7 @@ overlay.onState((s) => {
   $('trackerBtn').classList.toggle('shown', !!tr.shown);
   $('trackerDot').hidden = !tr.match;
   $('trackerBtn').title = tr.match ? 'Tracker: LoL match, enemy stats ready' : 'Tracker: game stats';
+  slotButton(s.slot);
   $('mixerBtn').classList.toggle('shown', !!s.mixer);
   $('chatBtn').classList.toggle('loaded', !!c.loaded);
   $('chatBtn').classList.toggle('shown', !!c.shown);
@@ -46,6 +47,20 @@ overlay.onState((s) => {
   $('vol').title = `Video volume ${Math.round(s.volume * 100)}%`;
   music(s.music || {});
 });
+
+// The app the user put on the bar (its icon, or the first letter if it has none).
+function slotButton(a) {
+  const b = $('slotBtn');
+  b.hidden = !a;
+  if (!a) return;
+  b.classList.toggle('shown', a.shown);
+  b.title = `${a.name}: show / hide`;
+  b.setAttribute('aria-label', a.name);
+  const look = a.icon || a.name[0].toUpperCase();
+  if (b.dataset.look === look) return;
+  b.dataset.look = look;
+  if (a.icon) { const i = new Image(); i.alt = ''; i.src = a.icon; b.replaceChildren(i); } else b.textContent = look;
+}
 
 function music(m) {
   const p = $('player');

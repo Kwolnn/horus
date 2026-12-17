@@ -50,7 +50,7 @@ function keyName(e) {
 }
 
 addEventListener('keydown', async (e) => {
-  if (!recording) { if (e.key === 'Escape') overlay.send('closeKeys'); return; }
+  if (!recording) { if (e.key === 'Escape' && $('picker').hidden) overlay.send('closeKeys'); return; }
   e.preventDefault();
   e.stopPropagation();
   if (e.repeat || ['Control', 'Alt', 'AltGraph', 'Shift', 'Meta'].includes(e.key)) return;
@@ -95,6 +95,47 @@ $('chatSound').onclick = () => overlay.send('chatSound');
 overlay.onState((s) => $('chatSound').classList.toggle('on', !!s.chat?.sound));
 $('mouse').onclick = () => overlay.send('mouse');
 $('reset').onclick = async () => { recording = null; await overlay.resetKeys(); say('Hotkeys reset to default.'); };
+// App button on the bar: one app from the Start menu.
+overlay.onState(({ slot }) => {
+  $('slotIcon').hidden = !slot?.icon;
+  if (slot?.icon) $('slotIcon').src = slot.icon;
+  $('slotName').textContent = slot ? slot.name : 'App on the bar';
+  $('slotHint').textContent = slot ? 'On the bar, opens over the overlay' : 'Opens over the overlay';
+  $('slotPick').textContent = slot ? 'Change' : 'Add app';
+  $('slotRemove').hidden = !slot;
+});
+$('slotRemove').onclick = () => overlay.send('slotSet', null);
+let apps = null;
+function renderApps() {
+  const q = $('pickSearch').value.trim().toLocaleLowerCase();
+  const note = (text) => { const p = document.createElement('p'); p.textContent = text; return p; };
+  if (!apps) return $('pickList').replaceChildren(note('Loading apps…'));
+  const found = apps.filter((a) => a.name.toLocaleLowerCase().includes(q));
+  $('pickList').replaceChildren(...(found.length ? found.map((a) => {
+    const b = document.createElement('button');
+    b.textContent = b.title = a.name;
+    b.onclick = () => { overlay.send('slotSet', a.id); closePicker(); say(`${a.name} is on the bar.`); };
+    return b;
+  }) : [note('No app found.')]));
+}
+const closePicker = () => { $('picker').hidden = true; };
+$('slotPick').onclick = async () => {
+  apps = null;
+  $('pickSearch').value = '';
+  $('picker').hidden = false;
+  renderApps();
+  $('pickSearch').focus();
+  apps = await overlay.listApps();
+  if (!apps) { closePicker(); return say('Could not read the app list.', true); }
+  renderApps();
+};
+$('pickClose').onclick = closePicker;
+$('pickSearch').oninput = renderApps;
+$('picker').onkeydown = (e) => {
+  if (e.key === 'Escape') { e.stopPropagation(); closePicker(); }
+  if (e.key === 'Enter' && e.target === $('pickSearch')) $('pickList').querySelector('button')?.click();
+};
+
 // Screen choice: "both screens" (opens on the screen you're on) or lock to one monitor.
 function renderScreens(list, locked) {
   const opt = (id, title, now) => {

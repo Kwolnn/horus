@@ -3,17 +3,10 @@
 // Nothing is kept between calls, so plugging in a headset or closing an app can't leave stale objects.
 const path = require('node:path');
 const procs = require('./procs');
+const { guid, raw } = require('./com');
 let koffi;
 try { koffi = require('koffi'); } catch {}
 
-function guid(s) {
-  const h = s.replace(/-/g, '');
-  const b = Buffer.from(h, 'hex');
-  b.subarray(0, 4).reverse();
-  b.subarray(4, 6).reverse();
-  b.subarray(6, 8).reverse();
-  return b;
-}
 const CLSID_ENUMERATOR = guid('BCDE0395-E52F-467C-8E3D-C4579291692E');
 const IID_ENUMERATOR = guid('A95664D2-9614-4F35-A746-DE8DB63617E6');
 const IID_SESSIONS = guid('77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F'); // IAudioSessionManager2
@@ -51,11 +44,6 @@ function load() {
   return k;
 }
 
-// Calls method number `i` of a COM object.
-function raw(obj, i, proto, ...args) {
-  const table = koffi.decode(obj, 'void *');
-  return koffi.call(koffi.decode(table, i * 8, 'void *'), proto, obj, ...args);
-}
 function call(obj, i, proto, ...args) {
   const hr = raw(obj, i, proto, ...args);
   if (hr < 0) throw new Error(`audio call ${i} failed: 0x${(hr >>> 0).toString(16)}`);

@@ -9,6 +9,7 @@ const netmon = require('./net');
 const weather = require('./weather');
 const procs = require('./procs');
 const audio = require('./audio');
+const appslot = require('./appslot');
 const updates = require('./updates');
 const sysupdates = require('./sysupdates');
 const gameStats = require('./tracker');
@@ -44,6 +45,7 @@ const HEAD = 36;      // panel header
 const FOOT = 10;      // panel bottom grip
 const PAGE_WIDTH = 520; // sites look right at this width; narrower panels zoom the page out
 const BAR = { width: 1256, height: 64 };
+const KEYS_HEIGHT = 956;
 const PARK_MS = 4000;
 
 const cfgFile = path.join(app.getPath('userData'), 'overlay.json');
@@ -67,6 +69,8 @@ log('Horus started', app.getVersion());
 const cfg = config.load(cfgFile);
 cfg.order = cfg.order.filter((id) => PLATFORMS[id]);
 if (!cfg.order.length) cfg.order = Object.keys(PLATFORMS);
+const SLOT_WIDTH = 42; // room on the bar for the app button
+if (cfg.slot) BAR.width += SLOT_WIDTH;
 
 let ses, bar, dim, keys, tasks, mixer, tray;
 let open = false;
@@ -88,7 +92,7 @@ const toast = (text, id) => (id && panels.has(id) ? panels.get(id).win : bar).we
 function sendState() {
   const s = {
     platforms: cfg.order.map((id) => ({ id, label: PLATFORMS[id].label, on: !cfg.disabled.includes(id), login: panels.has(id) && needsLogin(id) })),
-    mixer: !!mixer?.isVisible(),
+    mixer: !!mixer?.isVisible(), slot: cfg.slot ? { name: cfg.slot.name, icon: slot.icon, shown: !!slot.win } : null,
     current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, island: cfg.island !== false, location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
     displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, name: displayName(d, i), chosen: chosenDisplay()?.id === d.id })),
     displayLocked: !!chosenDisplay(),
@@ -298,6 +302,82 @@ function openMouse() {
   mouseWin.loadURL(OPENMOUSE + '/').catch((e) => log('OpenMouse failed to load:', e.message));
   if (open) setPlaying(false, { focus: false });
 }
+
+// ---------- app button ----------
+// One app of the user's choice (Settings > App). Its own window is laid over the overlay like a
+// panel: kept on top while the overlay is open, minimized when it closes.
+const SLOT_WAIT = 20000; // starting an app can take a while
+const slot = { win: 0, timer: null, started: 0, before: 0, at: 0, seen: false, icon: '' };
+function loadSlotIcon() {
+  const i = cfg.slot && appslot.icon(cfg.slot);
+  slot.icon = i ? nativeImage.createFromBitmap(i.data, { width: i.width, height: i.height }).toDataURL() : '';
+}
+function setSlot(a) {
+  hideSlot();
+  if (!cfg.slot !== !a) BAR.width += a ? SLOT_WIDTH : -SLOT_WIDTH;
+  cfg.slot = a ? { name: a.name, id: a.id, exe: a.exe } : null;
+  saveCfg();
+  loadSlotIcon();
+  if (open) placeFullscreen();
+  sendState();
+}
+function showSlot() {
+  if (!open || !cfg.slot || slot.timer || !appslot.available()) return;
+  Object.assign(slot, { win: 0, started: Date.now(), before: appslot.front(), seen: false });
+  const h = appslot.find(cfg.slot);
+  if (appslot.minimized(h)) appslot.restore(h);
+  else if (!h) { appslot.launch(cfg.slot); toast(`Opening ${cfg.slot.name}…`); }
+  slot.timer = setInterval(tickSlot, 200);
+}
+function tickSlot() {
+  // The game was clicked (the app's own dialogs don't count).
+  if (!playing && !BrowserWindow.getFocusedWindow() && !appslot.focused(slot.win) && appslot.frontPid() === foreground.savedPid()) setPlaying(true);
+  if (slot.win) return watchSlot();
+  let h = appslot.find(cfg.slot);
+  if (!appslot.onScreen(h)) {
+    h = appslot.front();
+    if (!appslot.isNewFront(h, slot.before, [process.pid, foreground.savedIsFullscreen() ? foreground.savedPid() : 0])) h = 0; // never the game
+  }
+  if (h) {
+    Object.assign(slot, { win: h, at: Date.now(), seen: true });
+    const a = area();
+    appslot.place(h, process.platform === 'win32' ? screen.dipToScreenRect(null, a) : a);
+    appslot.raise(h);
+    if (!playing) appslot.focus(h);
+    bar.moveTop();
+    sendState();
+  } else if (Date.now() - slot.started > SLOT_WAIT) {
+    const { seen } = slot;
+    hideSlot();
+    if (!seen) toast(`${cfg.slot.name} did not open`);
+  }
+}
+function watchSlot() {
+  const h = slot.win;
+  if (!appslot.onScreen(h)) {
+    // A splash screen went away: keep looking for the real window.
+    if (!appslot.minimized(h) && Date.now() - slot.started < SLOT_WAIT) { slot.win = 0; return; }
+    hideSlot(); // closed or minimized with its own buttons
+    if (!playing && !BrowserWindow.getFocusedWindow()) (panels.get(current)?.win || bar).focus();
+  } else if (!appslot.raised(h) && Date.now() - slot.at > 1500) {
+    hideSlot(); // Windows doesn't let us raise windows of apps running as administrator
+    toast(`${cfg.slot.name} can't stay over the overlay (running as administrator?)`);
+  }
+}
+function hideSlot() {
+  clearInterval(slot.timer);
+  slot.timer = null;
+  if (!slot.win) return;
+  appslot.release(slot.win);
+  slot.win = 0;
+  sendState();
+}
+let slotApps = []; // the last list shown in Settings; only these can be picked
+ipcMain.handle('slot:list', async (e) => {
+  if (e.sender !== keys.webContents) return [];
+  try { slotApps = await appslot.list(); } catch (err) { log('App list failed:', err.message); return null; }
+  return slotApps.map(({ name, id }) => ({ name, id }));
+});
 
 // Real Google sign-in in its own window. The window presents the app as what it really is
 // (Electron's own user agent, matching its client hints) instead of the Chrome look the
@@ -801,6 +881,7 @@ function refresh() {
   }
   if (open && !playing && hadFocus) panels.get(current)?.win.focus();
   if (open && music.win?.isVisible()) music.win.moveTop(); // keep the video panel from covering the music page
+  if (open && slot.win) appslot.raise(slot.win);
   if (open && mixer?.isVisible()) mixer.moveTop();
   if (open && !pinned) bar.moveTop();
   duck();
@@ -876,6 +957,7 @@ function applyVignette() {
     if (!dim.isVisible()) dim.showInactive();
     dim.setAlwaysOnTop(true, 'screen-saver');
     for (const w of windows()) if (w.isVisible()) w.moveTop(); // keep the vignette under the panels
+    if (slot.win) { appslot.raise(slot.win); bar.moveTop(); }
     sendState();
     sendIsland();
     refreshWeather();
@@ -949,7 +1031,7 @@ function setPlaying(on, { focus = true } = {}) {
 // Clicking the game takes focus away from us: hand control to the game.
 function onBlur() {
   setTimeout(() => {
-    if (open && !playing && !BrowserWindow.getFocusedWindow()) setPlaying(true);
+    if (open && !playing && !BrowserWindow.getFocusedWindow() && !slot.timer) setPlaying(true); // tickSlot watches while the app is open
   }, 120);
 }
 
@@ -981,7 +1063,7 @@ function showOverlay() {
 function hideOverlay() {
   if (!open) return;
   if (pinned) { pinned = false; for (const p of panels.values()) p.win.setIgnoreMouseEvents(false); }
-  const had = windows().some((w) => w.isFocused());
+  const had = windows().some((w) => w.isFocused()) || appslot.focused(slot.win);
   open = false;
   recording = false;
   keys.hide();
@@ -989,6 +1071,7 @@ function hideOverlay() {
   hideMixer();
   applyKeys();
   if (had) foreground.restore();
+  hideSlot(); // after the game has focus again, or Windows picks another window
   refresh();
   bar.hide();
   dim.hide();
@@ -1012,6 +1095,8 @@ function pin() {
   keys.hide();
   tasks.hide();
   hideMixer();
+  if (appslot.focused(slot.win)) foreground.restore();
+  hideSlot();
   bar.hide();
   music.win?.hide();
   chat.win?.hide();
@@ -1149,7 +1234,8 @@ function closeKeys() {
 function openKeys() {
   hideMixer();
   const b = bar.getBounds();
-  const [w, h] = keys.getSize();
+  const [w] = keys.getSize();
+  const h = Math.min(KEYS_HEIGHT, b.y - here().workArea.y - 20); // scrolls on small screens
   keys.setBounds({ x: Math.round(b.x + (b.width - w) / 2), y: b.y - h - 12, width: w, height: h });
   setPlaying(false);
   keys.show();
@@ -1232,6 +1318,8 @@ ipcMain.on('ui:action', (e, action, v) => {
     hide: hideOverlay,
     keys: () => (keys.isVisible() ? closeKeys() : openKeys()),
     mouse: () => openMouse(),
+    slot: () => (slot.timer ? hideSlot() : showSlot()),
+    slotSet: () => { const a = slotApps.find((x) => x.id === v); if (a || v === null) setSlot(a || null); },
     closeKeys,
     share: () => share(v),
     copy: () => copyLink(v),
@@ -1607,11 +1695,12 @@ app.whenReady().then(async () => {
   dim = overlayWindow({ focusable: false });
   dim.setIgnoreMouseEvents(true);
   dim.loadFile(path.join(__dirname, 'vignette.html'));
+  loadSlotIcon();
   bar = overlayWindow({ ...BAR });
   lock(bar);
   await bar.loadFile(path.join(__dirname, 'bar.html'));
 
-  keys = overlayWindow({ width: 380, height: 890 });
+  keys = overlayWindow({ width: 380, height: KEYS_HEIGHT });
   lock(keys);
   await keys.loadFile(path.join(__dirname, 'keys.html'));
   tasks = overlayWindow({ width: 300, height: 330 });
@@ -1649,6 +1738,6 @@ app.whenReady().then(async () => {
 });
 
 app.on('second-instance', () => { if (bar && !open) showOverlay(); });
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; hideSlot(); });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => {});
