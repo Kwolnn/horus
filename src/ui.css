@@ -1,0 +1,35 @@
+/* Shared theme. Each feed has its own accent: --c solid color, --g gradient. */
+:root {
+  --ink: #f4f4f7;
+  --dim: #a6a6b2;
+  --line: rgba(255, 255, 255, .08);
+  --glass: linear-gradient(180deg, rgba(28, 28, 36, .94), rgba(14, 14, 19, .94));
+  --c: #c9c9d6;
+  --g: linear-gradient(90deg, #c9c9d6, #8e8ea0);
+}
+[data-p="youtube"] { --c: #ff4d5e; --g: linear-gradient(90deg, #ff3d4f, #ff8a5c); }
+[data-p="tiktok"] { --c: #2ee6e0; --g: linear-gradient(90deg, #25f4ee, #fe2c55); }
+[data-p="instagram"] { --c: #f0558f; --g: linear-gradient(90deg, #feda75, #fa7e1e 30%, #d62976 60%, #962fbf 85%, #4f5bd5); }
+[data-p="x"] { --c: #e7e9ea; --g: linear-gradient(90deg, #ffffff, #8b98a5); }
+[data-p="tracker"] { --c: #ffb547; --g: linear-gradient(90deg, #ffb547, #ff7a45); }
+[data-p="whatsapp"] { --c: #25d366; --g: linear-gradient(90deg, #25d366, #128c7e); }
+[data-p="music"] { --c: #ff5b7f; --g: linear-gradient(90deg, #ff2e63, #a855f7); }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { color: var(--dim); font: 600 12px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+button { height: 30px; min-width: 30px; padding: 0 9px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; cursor: pointer; display: grid; place-items: center; transition: background .15s, color .15s, transform .1s; -webkit-app-region: no-drag; }
+button:hover { background: rgba(255, 255, 255, .09); color: var(--ink); }
+button:active { transform: scale(.94); }
+button:focus-visible { outline: 2px solid #8ab4ff; outline-offset: -2px; }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gap { flex: 1; align-self: stretch; }
+
+/* Feed dot: accent colored, slight glow */
+.dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--g); box-shadow: 0 0 10px var(--c); }
+
+/* Slider: thin track, filled part in the accent color (--v: 0-100, set by JS) */
+input[type="range"] { -webkit-appearance: none; appearance: none; height: 16px; margin: 0; background: none; cursor: pointer; -webkit-app-region: no-drag; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--fill, #f4f4f7) calc(var(--v, 50) * 1%), rgba(255, 255, 255, .16) 0); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); transition: transform .1s; }
+input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.2); }

@@ -1,0 +1,122 @@
+const $ = (id) => document.getElementById(id);
+const NAMES = { toggle: 'Show / hide', pin: 'Pin video', quit: 'Quit app' };
+const HELP = '';
+const SPECIAL = {
+  Space: 'Space', Tab: 'Tab', Enter: 'Enter', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+  Insert: 'Insert', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
+  NumpadAdd: 'numadd', NumpadSubtract: 'numsub', NumpadMultiply: 'nummult', NumpadDivide: 'numdiv',
+};
+let hotkeys = {};
+let recording = null;
+
+const say = (text, bad) => { $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; };
+
+function render() {
+  $('rows').replaceChildren(...Object.entries(NAMES).map(([name, label]) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const b = document.createElement('button');
+    b.textContent = recording === name ? 'Press keys' : hotkeys[name] || 'None';
+    b.className = recording === name ? 'rec' : '';
+    b.setAttribute('aria-label', `${label}: ${b.textContent}`);
+    b.onclick = () => start(name);
+    row.append(label, b);
+    return row;
+  }));
+}
+
+async function start(name) {
+  if (recording === name) return stop();
+  recording = name;
+  render();
+  say(name === 'toggle' ? 'Esc: cancel' : 'Esc: cancel, Backspace: remove');
+  await overlay.record(true);
+}
+
+function stop(text = HELP, bad = false) {
+  recording = null;
+  overlay.record(false);
+  render();
+  say(text, bad);
+}
+
+// keyCode gives the layout-independent Windows key code (works on any keyboard layout).
+function keyName(e) {
+  const c = e.keyCode;
+  if (/^Numpad\d$/.test(e.code) && c >= 96 && c <= 105) return `num${c - 96}`;
+  if ((c >= 65 && c <= 90) || (c >= 48 && c <= 57)) return String.fromCharCode(c);
+  if (c >= 112 && c <= 135) return `F${c - 111}`;
+  return SPECIAL[e.code] || null;
+}
+
+addEventListener('keydown', async (e) => {
+  if (!recording) { if (e.key === 'Escape') overlay.send('closeKeys'); return; }
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat || ['Control', 'Alt', 'AltGraph', 'Shift', 'Meta'].includes(e.key)) return;
+  const plain = !e.ctrlKey && !e.altKey && !e.metaKey;
+  if (e.key === 'Escape' && plain) return stop();
+  let combo = '';
+  if (!(e.key === 'Backspace' && plain)) {
+    const k = keyName(e);
+    if (!k) return say('That key isn\'t supported, try another.', true);
+    // Keys used for typing can't be assigned alone, or typing would break everywhere.
+    if (/^([A-Z0-9]|Space)$/.test(k) && plain) return say('Use letters and numbers together with Ctrl or Alt.', true);
+    if (/^(Tab|Enter|Up|Down|Left|Right|Delete)$/.test(k) && plain && !e.shiftKey) return say('Use this key together with Ctrl, Alt or Shift.', true);
+    combo = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super', k].filter(Boolean).join('+');
+  }
+  const name = recording;
+  recording = null;
+  const error = await overlay.setKey(name, combo);
+  render();
+  if (error) say(error.used ? `${combo} is already used for "${NAMES[error.used]}".` : error, true);
+  else if (e.altKey && !e.ctrlKey) say(`${NAMES[name]}: ${combo}. Note: Alt shortcuts can freeze some games, Ctrl+Shift is safer.`, true);
+  else say(combo ? `${NAMES[name]}: ${combo}` : `${NAMES[name]}: removed.`);
+}, true);
+
+addEventListener('blur', () => { if (recording) stop(); });
+$('close').onclick = () => overlay.send('closeKeys');
+$('autostart').onclick = () => overlay.send('autostart');
+overlay.onState((s) => $('autostart').classList.toggle('on', !!s.autostart));
+$('island').onclick = () => overlay.send('island');
+const setLoc = () => { const v = $('locInput').value.trim(); if (v) { overlay.send('locSearch', v); $('locInput').value = ''; } };
+$('locSet').onclick = setLoc;
+$('locInput').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') setLoc(); };
+$('locDetect').onclick = () => overlay.send('locDetect');
+overlay.onState((s) => { $('island').classList.toggle('on', !!s.island); $('locName').textContent = s.location || ''; });
+overlay.onToast((t) => say(t));
+$('adblock').onclick = () => overlay.send('adblock');
+overlay.onState((s) => $('adblock').classList.toggle('on', !!s.adblock));
+$('chatMedia').onclick = () => overlay.send('chatMedia');
+overlay.onState((s) => $('chatMedia').classList.toggle('on', !!s.chat?.media));
+$('musicDuck').onclick = () => overlay.send('musicDuck');
+overlay.onState((s) => $('musicDuck').classList.toggle('on', !!s.music?.duck));
+$('chatSound').onclick = () => overlay.send('chatSound');
+overlay.onState((s) => $('chatSound').classList.toggle('on', !!s.chat?.sound));
+$('mouse').onclick = () => overlay.send('mouse');
+$('reset').onclick = async () => { recording = null; await overlay.resetKeys(); say('Hotkeys reset to default.'); };
+// Screen choice: "both screens" (opens on the screen you're on) or lock to one monitor.
+function renderScreens(list, locked) {
+  const opt = (id, title, now) => {
+    const b = document.createElement('button');
+    b.className = 'opt' + (now ? ' now' : '');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(now));
+    const dot = document.createElement('span');
+    dot.className = 'radio';
+    const text = document.createElement('span');
+    text.textContent = title;
+    b.append(dot, text);
+    b.onclick = () => overlay.send('display', id);
+    return b;
+  };
+  $('screens').replaceChildren(
+    opt(null, (list || []).length > 2 ? 'All screens' : (list || []).length === 2 ? 'Both screens' : 'Automatic', !locked),
+    ...(list || []).map((d) => opt(d.id, d.name, d.chosen)),
+  );
+}
+
+overlay.onState((s) => { hotkeys = s.hotkeys; render(); renderScreens(s.displays, s.displayLocked); });
+overlay.onToast(() => {});
+say(HELP);
+overlay.send('ready');

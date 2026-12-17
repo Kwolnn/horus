@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { display: flex; flex-direction: column; border-radius: 16px; background: linear-gradient(180deg, rgba(24, 24, 31, .82), rgba(10, 10, 14, .6) 120px); box-shadow: inset 0 0 0 1px var(--line); }
+  /* thin strip in the feed's color along the top */
+  body::before { content: ""; position: fixed; top: 0; left: 16px; right: 16px; height: 2px; border-radius: 0 0 2px 2px; background: var(--g); opacity: .95; }
+  body.pinned { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+  body.pinned header, body.pinned #grip, body.pinned #corner { visibility: hidden; }
+  header { height: 36px; flex: none; padding: 2px 6px 0 14px; display: flex; align-items: center; gap: 2px; -webkit-app-region: drag; }
+  #name { margin-left: 8px; color: var(--ink); font-size: 13px; letter-spacing: .2px; }
+  #note { margin-left: 8px; padding: 3px 7px; border-radius: 6px; background: rgba(255, 255, 255, .08); color: var(--ink); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #note:empty { display: none; }
+  header button { min-width: 28px; height: 28px; padding: 0 6px; color: var(--dim); }
+  header button:hover { color: var(--ink); }
+  .music-only, .x-only, .chat-only, .tracker-only { display: none; }
+  body[data-p="tracker"] .tracker-only { display: flex; }
+  body[data-p="tracker"] .feed-only { display: none; }
+  .tabs { gap: 2px; margin-left: 10px; -webkit-app-region: no-drag; }
+  .tabs button { width: auto; min-width: 0; height: 24px; padding: 0 9px; border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--dim); }
+  .tabs button.on { background: rgba(255, 255, 255, .12); color: var(--ink); }
+  #sides { margin-left: 8px; }
+  #sides[hidden] { display: none !important; }
+  #sides button.on { background: color-mix(in srgb, var(--c) 30%, transparent); color: #fff; }
+  body[data-p="whatsapp"] .chat-only { display: grid; }
+  body[data-p="whatsapp"] .feed-only { display: none; }
+  body[data-p="x"] .x-only { display: grid; }
+  #xScroll { width: auto; padding: 0 8px; font-size: 11px; color: var(--ink); background: rgba(255, 255, 255, .07); }
+  body[data-p="music"] .music-only { display: grid; }
+  body[data-p="music"] .feed-only { display: none; }
+  #grip { position: fixed; right: 0; bottom: 0; width: 100%; height: 10px; cursor: ns-resize; }
+  #corner { position: fixed; right: 0; bottom: 0; width: 30px; height: 10px; cursor: nwse-resize; }
+  #corner::after { content: ""; position: absolute; right: 12px; bottom: 4px; width: 14px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .3); }
+  #grip::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px; background: rgba(255, 255, 255, .14); }
+</style>
+<header>
+  <span class="dot"></span><span id="name"></span><span id="note"></span>
+  <span class="tabs tracker-only" id="games"><button data-a="trackerTab" data-v="lol">LoL</button><button data-a="trackerTab" data-v="valorant">Valorant</button><button data-a="trackerTab" data-v="r6">R6</button><button data-a="trackerTab" data-v="cs2">CS2</button></span>
+  <span class="tabs tracker-only" id="sides" hidden><button data-a="trackerTab" data-v="enemies">Enemy team</button><button data-a="trackerTab" data-v="allies">My team</button></span>
+  <span class="gap"></span>
+  <button class="x-only" data-a="xScroll" id="xScroll" title="Wheel: Snap (one post per notch) / Smooth (fine scrolling)"></button>
+  <button class="feed-only" data-a="share" title="Send to a friend"><svg viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg></button>
+  <button class="feed-only" data-a="copy" title="Copy link"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1"/></svg></button>
+  <button class="feed-only" data-a="menus" title="Show / hide site menus"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button data-a="home" title="Reload"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2 6M20 5v6h-6"/></svg></button>
+  <button class="feed-only" data-a="off" title="Turn this app off"><svg viewBox="0 0 24 24"><path d="M12 3v8M7 6a8 8 0 1010 0"/></svg></button>
+  <button class="music-only" data-a="musicClose" title="Close music completely (frees memory)"><svg viewBox="0 0 24 24"><path d="M12 3v8M7 6a8 8 0 1010 0"/></svg></button>
+  <button class="tracker-only" data-a="trackerClose" title="Close the tracker (frees memory)"><svg viewBox="0 0 24 24"><path d="M12 3v8M7 6a8 8 0 1010 0"/></svg></button>
+  <button class="tracker-only" data-a="tracker" title="Hide"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="chat-only" data-a="chatClose" title="Close WhatsApp completely (you stop getting messages)"><svg viewBox="0 0 24 24"><path d="M12 3v8M7 6a8 8 0 1010 0"/></svg></button>
+  <button class="chat-only" data-a="chatHide" title="Hide (WhatsApp keeps running)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="music-only" data-a="musicHide" title="Hide (music keeps playing)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+</header>
+<div id="grip"></div><div id="corner"></div>
+<script src="panel.js"></script></html>

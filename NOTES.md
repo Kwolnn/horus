@@ -1,0 +1,52 @@
+# Horus (formerly Feed Overlay): development notes (17 December 2026)
+
+To continue in a new chat, attach this file and a zip of the project and say "let's continue from here".
+
+## What it is
+
+A transparent Windows overlay that opens over games like the Steam overlay, with YouTube Shorts, TikTok, Instagram Reels, X and YouTube Music. Being prepared for a public release, so the UI and docs are in English.
+
+## Stack
+
+Electron 45, `koffi` (user32 / shell32 calls), `@ghostery/adblocker-electron` (off by default).
+
+- `src/main.js`: windows, layout, focus, hotkeys, memory management, music, tray
+- `src/feed-preload.js`: runs inside the feed sites (navigation, ad skipping, sharing, volume). Site-specific selectors live in `SITES`
+- `src/music-preload.js`: runs inside YouTube Music (current song, controls, volume)
+- `src/foreground.js`: foreground window, fullscreen / exclusive fullscreen detection, monitor names, key state
+- `src/youtube-login.js`: cookie-file import for YouTube (fallback)
+- YouTube sign-in: `googleSignIn()` in main.js opens a window with Electron's real user agent. Google rejects the app's Chrome-look UA (/v3/signin/rejected) but accepted the real Electron UA in a test (Electron 45.7). Cookies exported from Chrome die quickly because of Chrome's device-bound sessions (DBSC).
+- `src/platforms.js`: site URLs and cleanup CSS
+- `src/config.js`: defaults and migrations for `overlay.json`
+- `src/bar.*` bottom bar, `src/panel.*` panels, `src/keys.*` Settings window, `src/vignette.html`, `src/ui.css` shared theme
+
+## How it behaves
+
+- Hotkeys: Ctrl+Shift+X show/hide, Ctrl+Shift+C copy link, Ctrl+Shift+End quit. A hotkey fires once per key press (held keys don't repeat).
+- No modes: right-click a feed on the bar to turn it on/off; the wheel rotates between feeds that are on. All off = music only.
+- Memory: only the current and next feed are loaded; everything is unloaded after 10 minutes hidden. Music loads on demand and unloads after 10 minutes paused.
+- Focus: the overlay takes focus over borderless games; over exclusive fullscreen games (SHQueryUserNotificationState = 3) it doesn't, so the game doesn't minimize.
+- Screen: Settings > Screen locks the overlay to one monitor, shown by its Windows name and resolution, or "Both screens".
+- Volume is squared (slider 50% = 0.25) and pinned with a main-world setter so sites can't jump back to 100%.
+- Never injects into the game (anti-cheat).
+
+## Tested / not tested
+
+- Tested: settings, display lock, music page toggling, page scripts and volume in isolated Electron runs; fullscreen and borderless detection against EA FC 27.
+- Not fully tested: X sign-in (X reported "something went wrong" with the ad blocker on; the blocker is now off), how long an imported YouTube session lasts, media keys over a game.
+
+## Before publishing
+
+- Package as an installer (e.g. electron-builder) so users don't need Node.js.
+- Add a license and screenshots.
+- The app is unofficial and not affiliated with YouTube, TikTok, Instagram or X; say so in the README.
+
+## System menu / island (added)
+- `src/net.js`: 1 ping/s to router + 1.1.1.1 (ICMP via iphlpapi), adapter byte counters, on-demand Cloudflare speed test.
+- `src/weather.js`: Open-Meteo; location = saved city (default Istanbul), typed city, or one-time IP lookup (geojs) on "Detect".
+- `src/procs.js`: "Speed up" scan (only when the System menu opens): known background apps + heaviest apps in the user's session; never system, session-0, anti-cheat, the game or this app. Close = taskkill, then force after 3 s, two clicks.
+- `src/updates.js`: set `"updateRepo": "owner/name"` in package.json once on GitHub; checks releases every 12 h, island shows a tick / arrow.
+- `src/sysupdates.js`: one hidden PowerShell run (no admin): Windows Update search (software + drivers, reboot pending), PCI GPUs with driver version/date, CPU, BIOS. NVIDIA: latest driver from NVIDIA's public lookup (product list TypeID=3 -> DriverManualLookup), Windows driver 32.0.16.2147 = NVIDIA 621.47. AMD / Intel have no public lookup: flagged if the driver is over 12 months old. Runs 2 min after start, every 6 h, skipped while a fullscreen app is in front.
+- `src/tracker.js` + tracker panel: LoL match detection by polling Riot's Live Client Data API (https://127.0.0.1:2999, official, local, no key) every 5 s; region from `Riot Games\League of Legends\Config\LeagueClientSettings.yaml`; opens `https://op.gg/lol/multisearch/<region>?summoners=Name#Tag,...` for enemy / my team. Valorant / R6 / CS2: tracker.gg, r6.tracker.network, csstats.gg pages (last page per game remembered in `trackerUrls`). No official way to list match players for those games; reading Valorant's hidden client data is against Riot's rules, so not done.
+- Installer: `npm run dist` (electron-builder, NSIS one-click, per-user, unsigned) -> `dist/Horus-Setup-<version>.exe`. Data folder is `%APPDATA%\Horus` (an old `%APPDATA%\feed-overlay` is renamed once; override with env HORUS_DATA, used for testing). The FEED_TEST_SCRIPT test hook only works unpackaged.
+- Icons: sources in `assets/icon.svg` (app / installer, dark rounded square) and `assets/tray.svg` (tray, no background, taller eye). PNGs in `src/` (icon.png 256, tray.png 16 + @1.25x/@1.5x/@2x).

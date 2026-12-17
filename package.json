@@ -1,0 +1,59 @@
+{
+  "name": "horus",
+  "version": "0.3.0",
+  "private": true,
+  "description": "An in-game overlay: Shorts, TikTok, Reels, X, YouTube Music, WhatsApp, game stats and system tools on top of your game",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "^2.20.3",
+    "koffi": "^3.5.0"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Kwolnn",
+  "build": {
+    "appId": "com.horus.app",
+    "productName": "Horus",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/@koromix/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "src/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Horus",
+      "artifactName": "Horus-Setup-${version}.exe"
+    }
+  },
+  "license": "MIT",
+  "updateRepo": "Kwolnn/horus",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kwolnn/horus"
+  }
+}

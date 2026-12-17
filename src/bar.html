@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src https:">
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { padding: 6px; }
+  #shell { position: relative; height: 100%; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-radius: 18px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(255, 255, 255, .06), 0 4px 6px rgba(0, 0, 0, .35); }
+  #shell > * { flex-shrink: 0; }
+  #shell > .gap { flex: 1 1 0; min-width: 8px; }
+  i.sep { width: 1px; height: 24px; margin: 0 5px; flex: none; background: var(--line); }
+
+  /* feed tabs */
+  #apps { display: flex; gap: 3px; }
+  svg.brand { stroke: none; }
+  .app { width: 40px; height: 36px; padding: 0; border-radius: 11px; }
+  .app svg { width: 21px; height: 21px; opacity: .7; transition: opacity .15s, filter .15s; }
+  .app:hover svg { opacity: 1; }
+  .app.now { background: color-mix(in srgb, var(--c) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+  .app.now svg { opacity: 1; }
+  .app.off svg { opacity: .3; filter: grayscale(1); }
+
+  /* segmented control (unused) */
+  #modes { display: flex; padding: 3px; gap: 2px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+  #modes button { height: 28px; padding: 0 11px; border-radius: 9px; }
+  #modes button.now { background: rgba(255, 255, 255, .14); color: var(--ink); }
+
+  .on { color: #7ee2a8 !important; }
+  /* with no feeds on, the feed controls are hidden */
+  body.musiconly .feedctl { display: none !important; }
+  #vol { width: 60px; }
+  #vig { width: 48px; --fill: #8d8da0; }
+  #ram { display: flex; align-items: center; gap: 5px; padding: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink); }
+  #ram svg { width: 13px; height: 13px; color: var(--dim); }
+  #bat { display: flex; align-items: center; gap: 4px; padding: 0 6px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #bat[hidden] { display: none; }
+  #bat svg { width: 20px; height: 20px; }
+  #bat.low { color: #ff6b6b; }
+  #bat.charging { color: #7ee2a8; }
+  #ram b { font-size: 10px; letter-spacing: .06em; color: var(--dim); font-weight: 700; }
+  #pin svg { width: 17px; height: 17px; }
+
+  /* music player */
+  #player { position: relative; flex: none; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 6px 0 4px; border-radius: 13px; overflow: hidden; --c: #ff5b7f; --g: linear-gradient(90deg, #ff2e63, #a855f7); }
+  /* "Music" button before music loads, then the song card (clicking it opens the page) */
+  #chatBtn { position: relative; width: 38px; height: 36px; border-radius: 11px; color: var(--dim); }
+  #chatBtn svg { width: 19px; height: 19px; }
+  #chatBtn.loaded { color: var(--c); }
+  #chatBtn.shown { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); }
+  #chatBadge { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #25d366; color: #0b141a; font-size: 10px; font-weight: 800; line-height: 16px; text-align: center; }
+  #chatBadge[hidden] { display: none; }
+  #trackerBtn { position: relative; width: 38px; height: 36px; border-radius: 11px; color: var(--dim); }
+  #trackerBtn svg { width: 19px; height: 19px; stroke-width: 2.4; }
+  #trackerBtn:hover, #trackerBtn.loaded { color: var(--c); }
+  #trackerBtn.shown { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); }
+  #trackerDot { position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #ffb547; box-shadow: 0 0 8px #ffb547; }
+  #trackerDot[hidden] { display: none; }
+  #player.empty #card, #player:not(.empty) #musicStart { display: none; }
+  /* while the page is open the card gets a calm, neutral highlight */
+  #player.shown #open { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+  #musicStart { width: 40px; height: 36px; padding: 0; border-radius: 11px; }
+  #musicStart svg { width: 22px; height: 22px; }
+  #card { position: relative; display: flex; align-items: center; gap: 4px; height: 100%; }
+  #glow { position: absolute; inset: -30px; background-size: cover; background-position: center; filter: blur(22px) saturate(1.8); opacity: .5; pointer-events: none; transition: opacity .3s; }
+  #player::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); background: linear-gradient(90deg, rgba(14, 14, 19, .35), rgba(14, 14, 19, .65)); pointer-events: none; }
+  #card > *:not(#glow) { position: relative; z-index: 1; }
+  #art { width: 36px; height: 36px; flex: none; border-radius: 8px; object-fit: cover; background: var(--g); box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
+  #open { display: flex; align-items: center; height: 40px; padding: 0 2px; border-radius: 10px; cursor: pointer; transition: background .15s; -webkit-app-region: no-drag; }
+  #open:hover { background: rgba(255, 255, 255, .08); }
+  #open:hover #title { text-decoration: underline; text-underline-offset: 3px; }
+  #meta { width: 128px; display: flex; flex-direction: column; gap: 4px; margin: 0 4px 0 6px; overflow: hidden; }
+  #title, #artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+  #title { color: var(--ink); font-size: 12.5px; }
+  #artist { font-size: 11px; font-weight: 500; }
+  #eq { display: flex; align-items: flex-end; gap: 2px; width: 12px; height: 12px; margin-right: 2px; }
+  #eq b { flex: 1; height: 30%; border-radius: 1px; background: var(--c); }
+  #player.playing #eq b { animation: eq .9s ease-in-out infinite alternate; }
+  #eq b:nth-child(2) { animation-delay: -.3s !important; }
+  #eq b:nth-child(3) { animation-delay: -.6s !important; }
+  @keyframes eq { from { height: 25%; } to { height: 100%; } }
+  #mPlay { width: 32px; height: 32px; min-width: 32px; padding: 0; border-radius: 50%; background: #fff; color: #111; }
+  #mPlay:hover { background: #fff; transform: scale(1.06); }
+  #mPlay svg { fill: currentColor; stroke: none; }
+  #player.owns #mPlay { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 45%, transparent); }
+  #mVol { width: 50px; margin: 0 4px; --fill: var(--c); }
+
+  #toast { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 18px; background: #f4f4f7; color: #0d0d0f; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 5; }
+  #toast.show { opacity: 1; }
+</style>
+<div id="shell">
+  <div id="apps"></div>
+  <button id="chatBtn" data-a="chat" data-p="whatsapp" title="WhatsApp"><svg viewBox="0 0 24 24"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.3-1.2z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.3-1.7-1-1 .8c-1-.4-1.9-1.3-2.3-2.3l.8-1-1-1.7z" fill="currentColor" stroke="none"/></svg><span id="chatBadge" hidden></span></button>
+  <button id="trackerBtn" data-a="tracker" data-p="tracker" title="Tracker: game stats"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span id="trackerDot" hidden></span></button><i class="sep"></i>
+  <button data-a="mute" class="feedctl" title="Mute / unmute videos"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M17 9a4 4 0 010 6"/></svg></button>
+  <input type="range" id="vol" class="feedctl" min="0" max="100" step="5" aria-label="Video volume"><i class="sep feedctl"></i>
+
+  <div id="player" class="empty" data-p="music">
+    <button id="musicStart" data-a="music" title="Open YouTube Music" aria-label="YouTube Music"></button>
+    <div id="card">
+      <div id="glow"></div>
+      <div id="open" role="button" tabindex="0" title="Show / hide YouTube Music (pick songs)"><img id="art" alt=""><div id="meta"><span id="title"></span><span id="artist"></span></div></div>
+      <span id="eq" aria-hidden="true"><b></b><b></b><b></b></span>
+      <button data-a="musicPrev" title="Previous"><svg viewBox="0 0 24 24"><path d="M19 5L9 12l10 7zM5 5v14"/></svg></button>
+      <button data-a="musicToggle" id="mPlay" title="Play / pause"><svg viewBox="0 0 24 24"><path id="mIcon" d="M8 5l11 7-11 7z"/></svg></button>
+      <button data-a="musicNext" title="Next"><svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
+      <input type="range" id="mVol" min="0" max="100" step="5" aria-label="Music volume">
+    </div>
+  </div>
+
+  <span class="gap"></span>
+  <svg viewBox="0 0 24 24" style="flex:none;opacity:.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+  <input type="range" id="vig" min="0" max="100" title="Vignette (dim the screen)" aria-label="Vignette"><i class="sep"></i>
+  <span id="bat" hidden><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/><rect id="batFill" x="4" y="9" width="13" height="6" rx="1" fill="currentColor" stroke="none"/><path id="batBolt" d="M11 8l-2 4h3l-2 4" stroke="#111" stroke-width="1.6" hidden/></svg><span id="batVal"></span></span>
+  <button id="ram" title="Memory: click for details"><b>RAM</b><span id="ramVal">…</span><svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg></button><i class="sep"></i>
+  <button data-a="keys" title="Settings (screen, hotkeys)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
+  <button data-a="pin" id="pin" class="feedctl" title="Pin: keep the video on screen while you play. Clicks go to the game. Show / hide key to unpin."><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></svg></button>
+  <button data-a="hide" title="Hide overlay"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div id="toast" role="status"></div>
+</div>
+<script src="bar.js"></script></html>

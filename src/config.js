@@ -1,0 +1,83 @@
+// Written to the user folder as overlay.json on first run, then read from there.
+const fs = require('node:fs');
+const path = require('node:path');
+
+// No Alt shortcuts: when we swallow the X, the game receives a lone Alt, Windows treats it
+// as "open the window menu" and the game freezes in that invisible menu. Ctrl+Shift doesn't.
+const DEFAULTS = {
+  keysVersion: 3,
+  hotkeys: {
+    toggle: 'Ctrl+Shift+X', // show / hide
+    pin: 'Ctrl+Shift+P',    // pin / unpin the video over the game (only while the overlay is open)
+    quit: 'Ctrl+Shift+End', // quit the app (Ctrl+Shift+Q is taken by Lightshot)
+  },
+  order: ['youtube', 'tiktok', 'instagram', 'x'],
+  disabled: [],
+  xScroll: 'snap',         // X wheel: snap = one post per notch, free = fine scrolling
+  muted: false,
+  youtubeAsk: true,        // on start, offer cookie import if not signed in to YouTube
+  volume: 0.7,             // 0 - 1, for all feeds
+  musicVolume: 0.6,        // YouTube Music's own volume
+  musicBounds: null,
+  vignette: 0.7,           // 0 = off, 1 = darkest
+  opacity: 0.95,
+  pinOpacity: 0.85,
+  lite: false,
+  island: true,            // clock / weather / connection at the top of the screen
+  location: null,          // weather location { name, lat, lon }; null = Istanbul             // Lite mode: only the watched feed stays loaded, faster unloads        // panel opacity while pinned over the game           // overall panel opacity
+  unloadAfterMinutes: 10,  // unload pages after the overlay is hidden this many minutes (0 = never)
+  adblock: false,           // network ad blocker (it broke X sign-in and Shorts); our own ad skipping is separate
+  adblockOff: ['youtube'], // feeds the ad blocker leaves alone (e.g. with YouTube Premium)
+  adWords: ['Sponsored', 'Sponsorlu', 'Reklam', 'Ad', 'Promoted', 'Promotional content', 'Tanıtım içeriği'],
+  display: null,
+  chatOn: false,           // WhatsApp was open: load it again on start so messages arrive
+  chatBounds: null,
+  chatSound: true,
+  musicDuck: false,   // pause music while a video has sound (off: both play, user sets the two volumes)
+  chatMedia: false,        // allow WhatsApp to use the microphone / camera         // quiet sound on new WhatsApp messages           // null: whichever screen you're on; { id, key }: locked to one screen
+  singleBounds: null,
+};
+
+function load(file) {
+  let user = {};
+  try {
+    user = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      try { fs.copyFileSync(file, file + '.bozuk'); } catch {}
+      console.error('Could not read overlay.json, using defaults:', err.message);
+    }
+  }
+  // An older version kept two toggle keys (Shift+Tab and toggleAnywhere).
+  if (user.hotkeys?.toggleAnywhere) {
+    user.hotkeys.toggle = user.hotkeys.toggleAnywhere;
+    delete user.hotkeys.toggleAnywhere;
+  }
+  // Old Alt defaults are migrated; keys the user picked themselves are kept.
+  if ((user.keysVersion || 1) < 3 && user.hotkeys) {
+    const OLD = { toggle: ['Alt+X'], copy: ['Alt+C'], quit: ['Alt+Q', 'Ctrl+Shift+Q'] };
+    for (const [name, keys] of Object.entries(OLD)) if (keys.includes(user.hotkeys[name])) user.hotkeys[name] = DEFAULTS.hotkeys[name];
+    user.keysVersion = 3;
+  }
+  // Removed settings (view modes, split layout positions).
+  delete user.mode;
+  delete user.panelBounds;
+  // The network ad blocker was retired; turn it off once if an old config still has it on.
+  if (!user.adblockRemoved) { user.adblock = false; user.adblockRemoved = true; }
+  // If a newly added key's default clashes with a key the user assigned, leave it empty.
+  const hotkeys = { ...DEFAULTS.hotkeys };
+  const mine = { ...user.hotkeys };
+  const taken = new Set(Object.values(mine).filter(Boolean));
+  for (const name of Object.keys(hotkeys)) {
+    if (Object.hasOwn(mine, name)) hotkeys[name] = mine[name];
+    else if (taken.has(hotkeys[name])) hotkeys[name] = '';
+  }
+  return { ...DEFAULTS, ...user, hotkeys };
+}
+
+function save(file, cfg) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
+}
+
+module.exports = { load, save, DEFAULT_HOTKEYS: DEFAULTS.hotkeys };

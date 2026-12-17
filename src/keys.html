@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { display: flex; flex-direction: column; padding: 8px 18px 14px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+  header { height: 40px; flex: none; display: flex; align-items: center; color: var(--ink); font-size: 15px; -webkit-app-region: drag; }
+  header button { margin-right: -8px; }
+  h2 { margin: 10px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--dim); opacity: .8; }
+  .row { height: 38px; display: flex; align-items: center; justify-content: space-between; font-weight: 500; color: var(--ink); }
+  .row button { min-width: 140px; background: rgba(255, 255, 255, .08); color: var(--ink); font-weight: 600; }
+  .row button:hover { background: rgba(255, 255, 255, .15); }
+  .row button.rec { background: #f4f4f7; color: #0d0d0f; }
+  #screens { display: flex; flex-direction: column; gap: 4px; }
+  .opt { height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 10px; justify-content: flex-start; text-align: left; border-radius: 10px; color: var(--ink); font-weight: 500; line-height: 1.3; background: rgba(255, 255, 255, .04); }
+  .opt:hover { background: rgba(255, 255, 255, .09); }
+  .opt small { display: block; color: var(--dim); font-size: 11px; margin-top: 2px; }
+  .radio { width: 16px; height: 16px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35); }
+  .opt.now { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+  .opt.now .radio { box-shadow: inset 0 0 0 5px #f4f4f7; }
+  #msg { flex: 1; min-height: 24px; display: flex; align-items: center; font-weight: 500; line-height: 1.4; }
+  #msg.bad { color: #ffb4a8; }
+  #reset { align-self: flex-start; margin-left: -8px; }
+  .toggle { flex: none; height: 40px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; border-radius: 10px; background: rgba(255,255,255,.05); color: var(--ink); }
+  .toggle.tall { height: 48px; text-align: left; }
+  .toggle + .toggle { margin-top: 4px; }
+  .toggle span { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; }
+  .toggle small { color: var(--dim); font-weight: 500; font-size: 11px; }
+  .toggle i { flex: none;  width: 32px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.18); position: relative; transition: background .15s; }
+  .toggle i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .toggle.on i { background: #25d366; }
+  .toggle.on i::after { transform: translateX(14px); }
+  #loc { flex: none; height: 40px; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+  #locName { flex: none; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600; }
+  #locInput { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: 0; border-radius: 9px; background: rgba(255,255,255,.07); color: var(--ink); font: inherit; outline: none; }
+  #locInput:focus { box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+  #loc button { background: rgba(255,255,255,.08); color: var(--ink); }
+  #mouse { flex: none; height: 40px; padding: 0 12px; justify-content: flex-start; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: rgba(255,255,255,.05); color: var(--ink); }
+  #mouse svg { width: 16px; height: 16px; }
+</style>
+<header>Settings<span class="gap"></span><button id="close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+<h2>Screen</h2>
+<div id="screens"></div>
+<h2>App</h2>
+<button id="autostart" class="toggle"><span>Start with Windows<small>Runs in the tray, no window opens</small></span><i></i></button>
+<h2>Island</h2>
+<button id="island" class="toggle"><span>Clock, weather and connection at the top</span><i></i></button>
+<div id="loc"><span id="locName"></span><input id="locInput" placeholder="City" maxlength="80"><button id="locSet">Set</button><button id="locDetect" title="Look up your city once from your IP address">Detect</button></div>
+<h2>Ads</h2>
+<button id="adblock" class="toggle tall"><span>Ad blocker<small>Turn on after signing in: it can break sign-in pages</small></span><i></i></button>
+<h2>Music</h2>
+<button id="musicDuck" class="toggle tall"><span>Pause music when a video has sound<small>Off: both play, set each volume on the bar</small></span><i></i></button>
+<h2>WhatsApp</h2>
+<button id="chatSound" class="toggle"><span>Message sound</span><i></i></button>
+<button id="chatMedia" class="toggle"><span>Microphone and camera</span><i></i></button>
+<h2>Mouse</h2>
+<button id="mouse"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg><span>Mouse settings (OpenMouse)</span></button>
+<h2>Hotkeys</h2>
+<div id="rows"></div>
+<div id="msg" role="status"></div>
+<button id="reset">Reset hotkeys to default</button>
+<script src="keys.js"></script></html>

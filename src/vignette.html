@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<link rel="stylesheet" href="ui.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  #vig { position: fixed; inset: 0; opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse 70% 70% at 50% 50%, rgba(0,0,0,.45) 0%, rgba(0,0,0,.7) 45%, rgba(0,0,0,.92) 80%, #000 105%); }
+  /* Island: clock, weather, connection, WhatsApp. Click-through (the whole window is). */
+  #island { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; height: 36px; padding: 0 6px; border-radius: 18px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line), 0 8px 24px rgba(0,0,0,.35); color: var(--ink); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #island[hidden] { display: none; }
+  #island > span { display: flex; align-items: center; gap: 6px; padding: 0 11px; }
+  #island > span + span { border-left: 1px solid var(--line); }
+  #island > span[hidden] { display: none; }
+  #time { font-size: 14px; font-weight: 700; }
+  .muted { color: var(--dim); font-weight: 500; }
+  .ndot { width: 8px; height: 8px; border-radius: 50%; background: #7ee2a8; box-shadow: 0 0 8px currentColor; color: #7ee2a8; }
+  .ndot.unstable { background: #ffd166; color: #ffd166; }
+  .ndot.down { background: #ff6b6b; color: #ff6b6b; }
+  #time { min-width: 66px; justify-content: center; }
+  .wx { width: 22px; height: 22px; stroke: none; }
+  #nlink svg { width: 15px; height: 15px; color: var(--dim); }
+  #nlink { display: flex; }
+  #nq { font-size: 12px; }
+  #spark { width: 80px; height: 18px; stroke: #7ee2a8; }
+  #spark.unstable { stroke: #ffd166; } #spark.down { stroke: #ff6b6b; }
+  #nrate { font-size: 12px; min-width: 132px; }
+  #upd svg { width: 15px; height: 15px; }
+  #upd.latest { color: #7ee2a8; } #upd.available { color: #ffd166; font-weight: 600; }
+  #chat b { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #25d366; color: #0b141a; font-size: 11px; line-height: 18px; text-align: center; }
+  #chat svg { width: 15px; height: 15px; color: #25d366; }
+</style>
+<div id="vig"></div>
+<div id="island" hidden>
+  <span id="time"></span>
+  <span id="weather" hidden></span>
+  <span id="net" hidden>
+    <span id="nlink"></span><i class="ndot" id="ndot"></i><b id="nping"></b><span id="nq" class="muted"></span>
+    <svg id="spark" viewBox="0 0 80 18" preserveAspectRatio="none"><polyline id="sparkLine" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <span id="nrate" class="muted"></span>
+  </span>
+  <span id="upd" hidden title=""></span>
+  <span id="chat" hidden><svg viewBox="0 0 24 24"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.3-1.2z"/></svg><b id="chatN"></b></span>
+</div>
+<script src="vignette.js"></script></html>
