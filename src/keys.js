@@ -93,7 +93,8 @@ $('musicDuck').onclick = () => overlay.send('musicDuck');
 overlay.onState((s) => $('musicDuck').classList.toggle('on', !!s.music?.duck));
 $('chatSound').onclick = () => overlay.send('chatSound');
 overlay.onState((s) => $('chatSound').classList.toggle('on', !!s.chat?.sound));
-overlay.onState((s) => { $('lite').classList.toggle('on', !!s.lite); $('updDot').hidden = !s.updates; });
+overlay.onState((s) => { $('lite').classList.toggle('on', !!s.lite); $('updDot').hidden = !s.updates; $('updSeen').hidden = !s.updatesAny; $('updSeen').classList.toggle('on', !!s.updatesSeen); });
+$('updSeen').onclick = () => overlay.send('updatesSeen', !$('updSeen').classList.contains('on'));
 $('lite').onclick = () => overlay.send('lite');
 $('mouse').onclick = () => overlay.send('mouse');
 $('reset').onclick = async () => { recording = null; await overlay.resetKeys(); say('Hotkeys reset to default.'); };
@@ -153,36 +154,107 @@ overlay.onIsland(({ update: u }) => {
   if (!u) return;
   $('vNum').textContent = `v${u.version}`;
   $('vState').className = `st${u.state === 'latest' ? '' : ' warn'}`;
-  $('vState').textContent = { off: '', latest: 'Up to date', available: `v${u.latest} available`, error: 'Check failed' }[u.state] || '';
-  $('vGet').hidden = u.state !== 'available';
+  const busy = Number.isFinite(u.progress);
+  $('vState').textContent = u.installing ? 'Installing, Horus restarts…'
+    : busy ? `Downloading ${Math.round(u.progress * 100)}%`
+    : u.failed ? 'Download failed'
+    : { off: '', latest: 'Up to date', available: `v${u.latest} available`, error: 'Check failed' }[u.state] || '';
+  $('vGet').hidden = u.state !== 'available' || busy;
+  $('vGet').textContent = u.failed ? 'Try again' : u.setup ? 'Update' : 'Get';
+  $('vGet').title = u.setup ? 'Downloads and installs it; Horus restarts in the tray' : 'Opens the release page';
 });
 $('vGet').onclick = () => overlay.send('openUpdate');
 
-// App button on the bar: one app from the Start menu.
-overlay.onState(({ slot }) => {
-  $('slotIcon').hidden = !slot?.icon;
-  if (slot?.icon) $('slotIcon').src = slot.icon;
-  $('slotName').textContent = slot ? slot.name : 'App on the bar';
-  $('slotHint').textContent = slot ? 'On the bar, opens over the overlay' : 'Opens over the overlay';
-  $('slotPick').textContent = slot ? 'Change' : 'Add app';
-  $('slotRemove').hidden = !slot;
+// Screen > Bar and island color. The swatch shows the color itself (ui.css [data-theme]).
+const THEMES = [['glass', 'Glass'], ['black', 'Black'], ['graphite', 'Graphite'], ['midnight', 'Midnight'], ['aurora', 'Aurora'], ['ember', 'Ember'], ['clear', 'Clear']];
+$('themes').replaceChildren(...THEMES.map(([id, name]) => {
+  const b = document.createElement('button');
+  b.className = 'swatch';
+  b.dataset.theme = id;
+  b.setAttribute('aria-label', `${name} color`);
+  const bar = document.createElement('i');
+  b.append(bar, name);
+  b.onclick = () => overlay.send('theme', id);
+  return b;
+}));
+overlay.onState(({ theme }) => { for (const b of $('themes').children) b.classList.toggle('now', b.dataset.theme === (theme || 'glass')); });
+
+// Menus: which parts the island panel and the memory menu show.
+const MENU_PARTS = [
+  ['Island panel (click the island)'],
+  ['perf', 'Performance', 'CPU, GPU, temperature and RAM use'],
+  ['net', 'Connection', 'Ping to your router and the internet, drops'],
+  ['speed', 'Speed test', 'Download and upload speed'],
+  ['timer', 'Timer', 'Countdown with an alarm'],
+  ['Memory menu (RAM on the bar)'],
+  ['ramParts', 'Horus details', "What Horus's own memory goes to"],
+  ['speedup', 'Speed up', 'Programs worth closing while you play'],
+];
+$('menuRows').replaceChildren(...MENU_PARTS.map(([key, name, hint]) => {
+  if (!name) { const g = document.createElement('div'); g.className = 'group'; g.textContent = key; return g; }
+  const b = document.createElement('button');
+  b.className = 'toggle tall';
+  b.dataset.show = key;
+  const t = document.createElement('span');
+  t.textContent = name;
+  const small = document.createElement('small');
+  small.textContent = hint;
+  t.append(small);
+  b.append(t, document.createElement('i'));
+  b.onclick = () => overlay.send('show', key);
+  return b;
+}));
+overlay.onState(({ show }) => { for (const b of document.querySelectorAll('[data-show]')) b.classList.toggle('on', show?.[b.dataset.show] !== false); });
+
+// App buttons on the bar: up to 3 apps from the Start menu.
+const SLOTS_MAX = 3;
+let slots = [], pickAt = 0;
+overlay.onState((s) => {
+  slots = s.slots || [];
+  $('slotList').replaceChildren(...slots.map((a, i) => {
+    const row = document.createElement('div');
+    row.className = 'slotRow';
+    const img = document.createElement('img');
+    img.alt = '';
+    if (a.icon) img.src = a.icon; else img.hidden = true;
+    const text = document.createElement('span');
+    const b = document.createElement('b');
+    b.textContent = a.name;
+    const small = document.createElement('small');
+    small.textContent = 'On the bar, opens over the overlay';
+    text.append(b, small);
+    const change = document.createElement('button');
+    change.textContent = 'Change';
+    change.onclick = () => openPicker(i);
+    const remove = document.createElement('button');
+    remove.title = 'Remove from the bar';
+    remove.setAttribute('aria-label', remove.title);
+    remove.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    remove.onclick = () => overlay.send('slotSet', { i, id: null });
+    row.append(img, text, change, remove);
+    return row;
+  }));
+  $('slotAdd').hidden = slots.length >= SLOTS_MAX;
+  $('slotAdd').textContent = slots.length ? `Add app (${slots.length}/${SLOTS_MAX})` : 'Add app to the bar';
 });
-$('slotRemove').onclick = () => overlay.send('slotSet', null);
+$('slotAdd').onclick = () => openPicker(slots.length);
 let apps = null;
 function renderApps() {
   const q = $('pickSearch').value.trim().toLocaleLowerCase();
   const note = (text) => { const p = document.createElement('p'); p.textContent = text; return p; };
   if (!apps) return $('pickList').replaceChildren(note('Loading apps…'));
-  const found = apps.filter((a) => a.name.toLocaleLowerCase().includes(q));
+  const taken = new Set(slots.filter((_, i) => i !== pickAt).map((a) => a.id)); // already on the bar
+  const found = apps.filter((a) => !taken.has(a.id) && a.name.toLocaleLowerCase().includes(q));
   $('pickList').replaceChildren(...(found.length ? found.map((a) => {
     const b = document.createElement('button');
     b.textContent = b.title = a.name;
-    b.onclick = () => { overlay.send('slotSet', a.id); closePicker(); say(`${a.name} is on the bar.`); };
+    b.onclick = () => { overlay.send('slotSet', { i: pickAt, id: a.id }); closePicker(); say(`${a.name} is on the bar.`); };
     return b;
   }) : [note('No app found.')]));
 }
 const closePicker = () => { $('picker').hidden = true; };
-$('slotPick').onclick = async () => {
+async function openPicker(i) {
+  pickAt = i;
   apps = null;
   $('pickSearch').value = '';
   $('picker').hidden = false;
@@ -191,7 +263,7 @@ $('slotPick').onclick = async () => {
   apps = await overlay.listApps();
   if (!apps) { closePicker(); return say('Could not read the app list.', true); }
   renderApps();
-};
+}
 $('pickClose').onclick = closePicker;
 $('pickSearch').oninput = renderApps;
 $('picker').onkeydown = (e) => {

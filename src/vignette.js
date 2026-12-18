@@ -72,6 +72,17 @@ overlay.onIsland((d) => {
     $('nrate').textContent = n.link ? `↓ ${rate(n.link.down)}  ↑ ${rate(n.link.up)}` : '';
   }
 });
+// Timer countdown next to the clock.
+let tm = null;
+const left = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(x).padStart(2, '0')}`; };
+function drawTimer() {
+  $('timer').hidden = !tm;
+  if (!tm) return;
+  $('timer').className = tm.done ? 'done' : tm.left ? 'paused' : '';
+  $('timerT').textContent = tm.done ? "Time's up" : left(tm.end ? tm.end - Date.now() : tm.left);
+}
+overlay.onIsland((d) => { tm = d.timer || null; drawTimer(); });
+setInterval(() => { if (tm?.end) drawTimer(); }, 1000);
 // Updates badge: app update + Windows updates + GPU drivers. Tick when all is current.
 overlay.onIsland((d) => {
   const app = d.update?.state === 'available' ? 1 : 0;
@@ -79,8 +90,8 @@ overlay.onIsland((d) => {
   const known = sys || d.update?.state === 'latest' || app;
   $('upd').hidden = !known;
   if (!known) return;
-  const n = app + (sys ? sys.pending : 0);
-  const restart = !!sys?.windows.reboot;
+  const n = d.updatesSeen ? 0 : app + (sys ? sys.pending : 0);
+  const restart = !d.updatesSeen && !!sys?.windows.reboot;
   $('upd').className = n || restart ? 'available' : 'latest';
   $('upd').innerHTML = n || restart
     ? '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'
@@ -93,3 +104,5 @@ new ResizeObserver(() => {
   const r = $('island').getBoundingClientRect();
   if (r.width) overlay.send('islandRect', { x: r.x, y: r.y, width: r.width, height: r.height });
 }).observe($('island'));
+// Settings > Screen > Bar and island color.
+overlay.onState(({ theme }) => { if (theme) document.documentElement.dataset.theme = theme; });

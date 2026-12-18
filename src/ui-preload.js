@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('overlay', {
   onToast: (fn) => ipcRenderer.on('ui:toast', (_e, t) => fn(t)),
   onIsland: (fn) => ipcRenderer.on('ui:island', (_e, d) => fn(d)),
   onDing: (fn) => ipcRenderer.on('ui:ding', () => fn()),
+  onAlarm: (fn) => ipcRenderer.on('ui:alarm', () => fn()),
   onMixer: (fn) => ipcRenderer.on('ui:mixer', (_e, m) => fn(m)),
   onRam: (fn) => ipcRenderer.on('ui:ram', (_e, r) => fn(r)),
 });

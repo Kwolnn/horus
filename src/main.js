@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, utilityProcess, globalShortcut, ipcMain, session, clipboard, shell, screen, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, WebContentsView, utilityProcess, globalShortcut, ipcMain, session, clipboard, shell, screen, Tray, Menu, nativeImage, Notification } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const config = require('./config');
@@ -46,7 +46,7 @@ const HEAD = 36;      // panel header
 const FOOT = 10;      // panel bottom grip
 const PAGE_WIDTH = 520; // sites look right at this width; narrower panels zoom the page out
 const BAR = { width: 1256, height: 64 };
-const KEYS = { width: 600, height: 420 };
+const KEYS = { width: 600, height: 460 };
 const PARK_MS = 4000;
 
 const cfgFile = path.join(app.getPath('userData'), 'overlay.json');
@@ -70,8 +70,11 @@ log('Horus started', app.getVersion());
 const cfg = config.load(cfgFile);
 cfg.order = cfg.order.filter((id) => PLATFORMS[id]);
 if (!cfg.order.length) cfg.order = Object.keys(PLATFORMS);
-const SLOT_WIDTH = 42; // room on the bar for the app button
-if (cfg.slot) BAR.width += SLOT_WIDTH;
+// Apps on the bar (Settings > Apps).
+if (!Array.isArray(cfg.slots)) cfg.slots = [];
+const SLOTS_MAX = 3;
+const SLOT_WIDTH = 42; // room on the bar for each app button
+BAR.width += SLOT_WIDTH * cfg.slots.length;
 
 let ses, bar, dim, drop, keys, tasks, mixer, tray;
 let open = false;
@@ -90,11 +93,16 @@ const needsLogin = (id) => PLATFORMS[id].login.test(feed(id)?.getURL() || '');
 const windows = () => [drop, bar, keys, tasks, mixer, music.win, chat.win, tracker.win, ...[...panels.values()].map((p) => p.win)].filter((w) => w && !w.isDestroyed());
 const toast = (text, id) => (id && panels.has(id) ? panels.get(id).win : bar).webContents.send('ui:toast', text);
 
+// Settings > Menus: which parts of the island panel and the memory menu are shown.
+// Colors for the bar and the island (ui.css [data-theme]).
+const THEMES = ['glass', 'black', 'graphite', 'midnight', 'aurora', 'ember', 'clear'];
+const SECTIONS = ['perf', 'net', 'speed', 'timer', 'ramParts', 'speedup'];
+const shown = (k) => cfg.show?.[k] !== false;
 function sendState() {
   const s = {
     platforms: cfg.order.map((id) => ({ id, label: PLATFORMS[id].label, on: !cfg.disabled.includes(id), login: panels.has(id) && needsLogin(id) })),
-    mixer: !!mixer?.isVisible(), slot: cfg.slot ? { name: cfg.slot.name, icon: slot.icon, shown: !!slot.win } : null,
-    current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, island: cfg.island !== false, islandDrop: { open: islandDrop.open, width: islandDrop.rect?.width || 0 }, updates: updatesPending(), location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
+    mixer: !!mixer?.isVisible(), slots: cfg.slots.map((a, i) => ({ name: a.name, id: a.id, icon: slot.icons[i]?.icon || '', shown: slot.idx === i && !!slot.win })),
+    current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, island: cfg.island !== false, islandDrop: { open: islandDrop.open, width: islandDrop.rect?.width || 0, max: dropMax() }, show: Object.fromEntries(SECTIONS.map((k) => [k, shown(k)])), theme: THEMES.includes(cfg.theme) ? cfg.theme : 'glass', updates: updatesPending(), updatesAny: anyUpdates(), updatesSeen: updatesSeen(), location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
     displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, name: displayName(d, i), chosen: chosenDisplay()?.id === d.id })),
     displayLocked: !!chosenDisplay(),
     tracker: { loaded: !!tracker.view, shown: !!tracker.win?.isVisible(), tab: tracker.tab, side: tracker.side, match: tracker.match ? { allies: tracker.match.allies, enemies: tracker.match.enemies } : null },
@@ -267,6 +275,8 @@ function createPanel(id) {
   wc.loadURL(PLATFORMS[id].url).catch((e) => console.error(id, e.message));
 }
 
+const noDevices = (s) => s.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'no-devices.js') });
+
 // Leave background session-refresh redirects (passive=true) alone.
 const isGoogleSignIn = (url) => /^https:\/\/accounts\.google\.com\//.test(url || '') && !/[?&]passive=/.test(url);
 
@@ -304,38 +314,48 @@ function openMouse() {
   if (open) setPlaying(false, { focus: false });
 }
 
-// ---------- app button ----------
-// One app of the user's choice (Settings > App). Its own window is laid over the overlay like a
-// panel: kept on top while the overlay is open, minimized when it closes.
+// ---------- app buttons ----------
+// Up to 3 apps of the user's choice (Settings > Apps). The open one's window is laid over the
+// overlay like a panel: kept on top while the overlay is open, minimized when it closes. One at
+// a time: opening another puts the first one away.
 const SLOT_WAIT = 20000; // starting an app can take a while
-const slot = { win: 0, timer: null, started: 0, before: 0, at: 0, seen: false, icon: '', color: '' };
-function loadSlotIcon() {
-  const i = cfg.slot && appslot.icon(cfg.slot);
-  slot.icon = i ? nativeImage.createFromBitmap(i.data, { width: i.width, height: i.height }).toDataURL() : '';
-  slot.color = i ? appslot.mainColor(i) : '';
+const slot = { idx: -1, win: 0, timer: null, started: 0, before: 0, at: 0, seen: false, icons: [] };
+const slotApp = () => cfg.slots[slot.idx];
+function loadSlotIcons() {
+  slot.icons = cfg.slots.map((a) => {
+    const i = appslot.icon(a);
+    return i ? { icon: nativeImage.createFromBitmap(i.data, { width: i.width, height: i.height }).toDataURL(), color: appslot.mainColor(i) } : { icon: '', color: '' };
+  });
 }
-function setSlot(a) {
+// Puts app a in place i (i = count adds one), or removes place i when a is null.
+function setSlot(i, a) {
   hideSlot();
-  if (!cfg.slot !== !a) BAR.width += a ? SLOT_WIDTH : -SLOT_WIDTH;
-  cfg.slot = a ? { name: a.name, id: a.id, exe: a.exe } : null;
+  const before = cfg.slots.length;
+  if (a) cfg.slots[i] = { name: a.name, id: a.id, exe: a.exe };
+  else cfg.slots.splice(i, 1);
+  BAR.width += (cfg.slots.length - before) * SLOT_WIDTH;
   saveCfg();
-  loadSlotIcon();
+  loadSlotIcons();
   if (open) placeFullscreen();
   sendState();
 }
-function showSlot() {
-  if (!open || !cfg.slot || slot.timer || !appslot.available()) return;
-  Object.assign(slot, { win: 0, started: Date.now(), before: appslot.front(), seen: false });
-  const h = appslot.find(cfg.slot);
+function showSlot(i) {
+  if (!open || !cfg.slots[i] || !appslot.available()) return;
+  if (slot.timer) hideSlot();
+  const a = cfg.slots[i];
+  Object.assign(slot, { idx: i, win: 0, started: Date.now(), before: appslot.front(), seen: false });
+  const h = appslot.find(a);
   if (appslot.minimized(h)) appslot.restore(h);
-  else if (!h) { appslot.launch(cfg.slot); toast(`Opening ${cfg.slot.name}…`); }
+  else if (!h) { appslot.launch(a); toast(`Opening ${a.name}…`); }
   slot.timer = setInterval(tickSlot, 200);
+  sendState();
 }
 function tickSlot() {
+  if (!slotApp()) return hideSlot();
   // The game was clicked (the app's own dialogs don't count).
   if (!playing && !BrowserWindow.getFocusedWindow() && !appslot.focused(slot.win) && appslot.frontPid() === foreground.savedPid()) setPlaying(true);
   if (slot.win) return watchSlot();
-  let h = appslot.find(cfg.slot);
+  let h = appslot.find(slotApp());
   if (!appslot.onScreen(h)) {
     h = appslot.front();
     if (!appslot.isNewFront(h, slot.before, [process.pid, foreground.savedIsFullscreen() ? foreground.savedPid() : 0])) h = 0; // never the game
@@ -350,8 +370,9 @@ function tickSlot() {
     sendState();
   } else if (Date.now() - slot.started > SLOT_WAIT) {
     const { seen } = slot;
+    const { name } = slotApp();
     hideSlot();
-    if (!seen) toast(`${cfg.slot.name} did not open`);
+    if (!seen) toast(`${name} did not open`);
   }
 }
 function watchSlot() {
@@ -362,14 +383,17 @@ function watchSlot() {
     hideSlot(); // closed or minimized with its own buttons
     if (!playing && !BrowserWindow.getFocusedWindow()) (panels.get(current)?.win || bar).focus();
   } else if (!appslot.raised(h) && Date.now() - slot.at > 1500) {
+    const { name } = slotApp();
     hideSlot(); // Windows doesn't let us raise windows of apps running as administrator
-    toast(`${cfg.slot.name} can't stay over the overlay (running as administrator?)`);
+    toast(`${name} can't stay over the overlay (running as administrator?)`);
   }
 }
 function hideSlot() {
   clearInterval(slot.timer);
   slot.timer = null;
-  if (!slot.win) return;
+  const had = slot.idx >= 0;
+  slot.idx = -1;
+  if (!slot.win) { if (had) sendState(); return; }
   appslot.release(slot.win);
   slot.win = 0;
   sendState();
@@ -592,6 +616,7 @@ function createTracker() {
     ts.__ready = true;
     ts.setPermissionRequestHandler((_wc, _perm, cb) => cb(false)); // stats sites need no permissions
     ts.setPermissionCheckHandler(() => false);
+    noDevices(ts);
   }
   const win = overlayWindow({ ...trackerBounds(), webPreferences: { additionalArguments: ['--panel=tracker'] } });
   lock(win);
@@ -854,6 +879,26 @@ function trim() {
   }
 }
 
+// After videos, Chromium's GPU process keeps ~80-100 MB of caches it never gives back. While
+// nothing is on screen it can be restarted (Chromium brings it back by itself, fresh), which
+// nobody sees. At most once an hour: Chromium turns off graphics acceleration if it crashes often.
+// (Restarting it 3 times in a row makes Chromium switch to software drawing for good: tested.)
+const GPU_FREE_MB = 160;
+let gpuFreedAt = 0, gpuTimer = null, hiddenAt = 0;
+function freeGpuSoon(ms = 60 * 1000) {
+  clearTimeout(gpuTimer);
+  gpuTimer = setTimeout(freeGpu, ms);
+}
+function freeGpu() {
+  if (open || pinned || music.info.playing || panels.size || Date.now() - hiddenAt < 30e3 || Date.now() - gpuFreedAt < 3600e3) return;
+  if (app.getGPUFeatureStatus().gpu_compositing !== 'enabled') return;
+  const gpu = app.getAppMetrics().find((m) => m.type === 'GPU');
+  const mb = Math.round((gpu?.memory.privateBytes || 0) / 1024);
+  if (!gpu || mb < GPU_FREE_MB) return;
+  gpuFreedAt = Date.now();
+  try { process.kill(gpu.pid); log(`Graphics memory freed (${mb} MB)`); } catch {}
+}
+
 // When the overlay stays hidden for long (while gaming) everything is unloaded; it reloads on open.
 function scheduleIdleUnload() {
   clearTimeout(idleTimer);
@@ -863,6 +908,7 @@ function scheduleIdleUnload() {
     if (open) return;
     for (const id of [...panels.keys()]) destroyPanel(id);
     log('Overlay closed for a while, pages unloaded from memory');
+    freeGpuSoon(5000);
   }, min * 60 * 1000);
 }
 
@@ -995,11 +1041,22 @@ async function scanApps() {
   sendIsland();
 }
 function sendIsland() {
+  island.timerLast = cfg.timerLast;
+  island.updatesSeen = updatesSeen();
   if (open && dim?.isVisible()) dim.webContents.send('ui:island', island);
   for (const w of [drop, tasks, keys]) if (w?.isVisible()) w.webContents.send('ui:island', island);
 }
 // Something to install, or a restart to finish installing: dot on the Settings button.
-const updatesPending = () => island.update?.state === 'available' || !!island.system?.pending || !!island.system?.windows.reboot;
+// "Mark as read" in Settings > Updates hides the dot and the island badge until something new shows up.
+const anyUpdates = () => island.update?.state === 'available' || !!island.system?.pending || !!island.system?.windows.reboot;
+const updatesKey = () => JSON.stringify([
+  island.update?.state === 'available' ? island.update.latest : '',
+  (island.system?.windows.updates || []).map((u) => u.title),
+  (island.system?.gpus || []).filter((g) => g.state === 'update').map((g) => `${g.name} ${g.latest}`),
+  !!island.system?.windows.reboot,
+]);
+const updatesSeen = () => anyUpdates() && cfg.updatesSeen === updatesKey();
+const updatesPending = () => anyUpdates() && !updatesSeen();
 
 // The vignette window lets every click through, so a small window lies over the island to take
 // clicks. Closed it has the island's size; open it grows down to show the performance
@@ -1020,6 +1077,11 @@ function watchPerf(on) {
   samplePerf();
   perfTimer = setInterval(samplePerf, 1000);
 }
+// Tallest the island panel may get: down to a little above the bar (it scrolls if it needs more).
+function dropMax() {
+  const h = dim && !dim.isDestroyed() ? dim.getBounds().height : 800;
+  return Math.max(240, h - (islandDrop.rect?.y || 14) - 120);
+}
 function placeDrop() {
   if (!drop) return;
   const r = islandDrop.rect;
@@ -1030,7 +1092,7 @@ function placeDrop() {
   const now = drop.getBounds();
   if (Object.keys(to).some((k) => to[k] !== now[k])) drop.setBounds(to);
   if (!drop.isVisible()) { drop.showInactive(); restack(); }
-  watchPerf(islandDrop.open);
+  watchPerf(islandDrop.open && shown('perf')); // no sampling if the user hid it
 }
 // Closed, it belongs under the panels like the island itself.
 function restack() {
@@ -1133,6 +1195,7 @@ function hideOverlay() {
   if (music.autoPaused) { music.autoPaused = false; musicCmd('play'); }
   music.owns = false;
   scheduleIdleUnload();
+  hiddenAt = Date.now(); // the RAM log's minute tick frees graphics memory after 30 s hidden
 }
 
 // ---------- pin ----------
@@ -1361,7 +1424,18 @@ ipcMain.on('ui:action', (e, action, v) => {
     sysCheck: () => checkSystem(true),
     openWU: () => shell.openExternal('ms-settings:windowsupdate'),
     openDriver: () => { const g = island.system?.gpus.find((x) => x.name === v); if (g?.page) shell.openExternal(g.page); },
-    openUpdate: () => { if (island.update?.url?.startsWith('https://github.com/')) shell.openExternal(island.update.url); },
+    openUpdate: () => installUpdate(),
+    timer: () => timerAction(v),
+    theme: () => { if (THEMES.includes(v)) { cfg.theme = v; saveCfg(); sendState(); } },
+    show: () => {
+      if (!SECTIONS.includes(v)) return;
+      cfg.show = { ...cfg.show, [v]: !shown(v) };
+      saveCfg();
+      if (v === 'perf') placeDrop();
+      if (v === 'speedup' && shown(v) && tasks?.isVisible()) scanApps();
+      sendState();
+      updateRam();
+    },
     closeApp: async () => {
       const g = island.scan?.unneeded.concat(island.scan.heavy).find((x) => x.name === v);
       if (!g) return;
@@ -1370,16 +1444,27 @@ ipcMain.on('ui:action', (e, action, v) => {
       if (r.left) tasks?.webContents.send('ui:toast', `${g.name} needs admin rights to close`);
       scanApps();
     },
-    tasksFit: () => fitPopup(tasks, v, 860),
+    tasksFit: () => fitPopup(tasks, v, 860, 60), // short when Speed up and the details are turned off
     islandToggle: () => toggleDrop(),
-    islandFit: () => { if (islandDrop.open && Number.isFinite(v)) { islandDrop.height = Math.min(600, Math.max(60, v)); placeDrop(); } },
+    islandFit: () => { if (islandDrop.open && Number.isFinite(v)) { islandDrop.height = Math.min(dropMax(), Math.max(60, v)); placeDrop(); } },
     kill: () => kill(v),
+    updatesSeen: () => {
+      cfg.updatesSeen = v ? updatesKey() : '';
+      saveCfg();
+      sendState();
+      sendIsland();
+    },
     lite: () => { cfg.lite = !cfg.lite; saveCfg(); log(`Lite mode ${cfg.lite ? 'on' : 'off'}`); trim(); scheduleIdleUnload(); sendState(); setTimeout(updateRam, 3500); },
     hide: hideOverlay,
     keys: () => (keys?.isVisible() ? closeKeys() : openKeys()),
     mouse: () => openMouse(),
-    slot: () => (slot.timer ? hideSlot() : showSlot()),
-    slotSet: () => { const a = slotApps.find((x) => x.id === v); if (a || v === null) setSlot(a || null); },
+    slot: () => { const i = Number(v) || 0; return slot.timer && slot.idx === i ? hideSlot() : showSlot(i); },
+    slotSet: () => {
+      const i = Number(v?.i), a = slotApps.find((x) => x.id === v?.id);
+      if (!Number.isInteger(i) || i < 0 || i >= SLOTS_MAX || i > cfg.slots.length) return;
+      if (a && !cfg.slots.some((s, j) => j !== i && s.id === a.id)) setSlot(i, a);
+      else if (v?.id === null && i < cfg.slots.length) setSlot(i, null);
+    },
     closeKeys,
     share: () => share(v),
     copy: () => copyLink(v),
@@ -1489,38 +1574,78 @@ ipcMain.handle('keys:reset', (e) => {
 // Private memory of every process the app runs (Windows' "Memory" column in Task Manager),
 // so shared memory isn't counted twice.
 let ramText = '';
+// Horus's own processes, by what they do (shown under "Horus" in the memory menu).
+const OWN = {
+  gpu: ['Graphics', 'Draws the windows, videos and music (Chromium\'s GPU process)'],
+  core: ['Core', 'Runs the app: windows, hotkeys, ad lists, monitors'],
+  ui: ['Bar and island', 'The bar, the island and the dimmed background'],
+  menus: ['Menus', 'Settings, memory menu, mixer (closed 30 s after use)'],
+  net: ['Network', 'Loads pages and runs the connection checks'],
+  audio: ['Sound', 'Plays the sound of videos and music'],
+  camera: ['Camera service', 'Started by a page that listed cameras'],
+  other: ['Other', 'Sign-in, mouse settings and helper processes'],
+};
 const NAMES = { app: 'Horus', music: 'YouTube Music', whatsapp: 'WhatsApp', tracker: 'Tracker' };
 function memoryUsage() {
   const byPid = new Map();
-  for (const [id, p] of panels) { try { byPid.set(p.view.webContents.getOSProcessId(), id); } catch {} }
-  try { if (music.view) byPid.set(music.view.webContents.getOSProcessId(), 'music'); } catch {}
-  try { if (chat.view) byPid.set(chat.view.webContents.getOSProcessId(), 'whatsapp'); } catch {}
-  try { if (tracker.view) byPid.set(tracker.view.webContents.getOSProcessId(), 'tracker'); } catch {}
-  const parts = new Map();
+  const add = (wc, id) => { try { if (wc && !wc.isDestroyed()) byPid.set(wc.getOSProcessId(), id); } catch {} };
+  for (const [id, p] of panels) add(p.view.webContents, id);
+  add(music.view?.webContents, 'music');
+  add(chat.view?.webContents, 'whatsapp');
+  add(tracker.view?.webContents, 'tracker');
+  for (const w of [bar, dim, drop]) add(w?.webContents, 'ui');
+  for (const w of [keys, tasks, mixer]) add(w?.webContents, 'menus');
+  const parts = new Map(), inner = new Map();
   let total = 0;
   for (const m of app.getAppMetrics()) {
     const kb = m.memory.privateBytes || m.memory.workingSetSize || 0;
     total += kb;
-    const id = byPid.get(m.pid) || 'app';
+    let id = byPid.get(m.pid);
+    if (!id || id === 'ui' || id === 'menus') {
+      const s = m.serviceName || '';
+      const kind = id || (m.type === 'GPU' ? 'gpu' : m.type === 'Browser' ? 'core' : /network/i.test(s) ? 'net' : /audio/i.test(s) ? 'audio' : /video_capture/i.test(s) ? 'camera' : 'other');
+      inner.set(kind, (inner.get(kind) || 0) + kb);
+      id = 'app';
+    }
     parts.set(id, (parts.get(id) || 0) + kb);
   }
   const mb = (kb) => Math.round(kb / 1024);
+  const items = [...inner].map(([k, kb]) => ({ id: k, name: OWN[k][0], why: OWN[k][1], mb: mb(kb) })).filter((x) => x.mb > 0).sort((x, y) => y.mb - x.mb);
   return {
     total: mb(total),
-    parts: [...parts].map(([id, kb]) => ({ id, name: PLATFORMS[id]?.label || NAMES[id] || id, mb: mb(kb), kill: id !== 'app' })).sort((a, b) => b.mb - a.mb),
+    parts: [...parts].map(([id, kb]) => ({ id, name: PLATFORMS[id]?.label || NAMES[id] || id, mb: mb(kb), kill: true, ...(id === 'app' ? { inner: items, confirm: true, restart: true } : {}) })).sort((a, b) => b.mb - a.mb),
   };
 }
 const fmtMB = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
+// RAM log (ram-log.txt next to log.txt): once a minute, Horus's memory, what it went to and what
+// was open, to see over real use what makes it grow.
+let ramLogAt = 0;
+function logRam(r) {
+  const now = new Date();
+  const own = r.parts.find((p) => p.id === 'app')?.inner || [];
+  const pages = r.parts.filter((p) => p.id !== 'app').map((p) => `${p.name} ${p.mb}${p.id === 'music' && music.info.playing ? ' (playing)' : ''}`);
+  const state = open ? (playing ? 'open, playing' : 'open') : pinned ? 'pinned' : 'closed';
+  const line = `${now.toLocaleDateString('sv-SE')} ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}  ${String(r.total).padStart(4)} MB  ${state.padEnd(13)} | ${own.map((x) => `${x.name} ${x.mb}`).join(' · ')} | ${pages.join(' · ') || 'no pages'}\n`;
+  const file = path.join(app.getPath('userData'), 'ram-log.txt');
+  try {
+    if (fs.statSync(file).size > 1024 * 1024) fs.renameSync(file, path.join(app.getPath('userData'), 'ram-log-previous.txt'));
+  } catch {}
+  fs.appendFile(file, line, () => {});
+}
 function updateRam() {
   const r = memoryUsage();
+  if (Date.now() - ramLogAt >= 60e3) { ramLogAt = Date.now(); logRam(r); freeGpu(); }
   ramText = fmtMB(r.total);
+  if (!shown('ramParts')) for (const p of r.parts) delete p.inner;
   tray?.setToolTip(`Horus (${cfg.hotkeys.toggle}) · RAM ${ramText}`);
-  const msg = { text: ramText, parts: r.parts.map((p) => ({ ...p, text: fmtMB(p.mb) })) };
+  const msg = { text: ramText, parts: r.parts.map((p) => ({ ...p, text: fmtMB(p.mb), inner: p.inner?.map((x) => ({ ...x, text: fmtMB(x.mb) })) })) };
   if (open && bar && !bar.isDestroyed()) bar.webContents.send('ui:ram', msg);
   if (!tasks?.isVisible()) return;
   // The app button's app isn't part of Horus, so it's listed but not in the total.
-  const s = cfg.slot && appslot.usage(cfg.slot);
-  if (s?.pids.length) msg.parts.push({ id: 'slot', name: cfg.slot.name, mb: s.mb, text: fmtMB(s.mb), color: slot.color, kill: true, confirm: true });
+  cfg.slots.forEach((a, i) => {
+    const s = appslot.usage(a);
+    if (s.pids.length) msg.parts.push({ id: `slot:${i}`, name: a.name, mb: s.mb, text: fmtMB(s.mb), color: slot.icons[i]?.color, kill: true, confirm: true });
+  });
   tasks.webContents.send('ui:ram', msg);
 }
 
@@ -1536,6 +1661,7 @@ function popup(name) {
     const { file, size } = POPUPS[name];
     const win = overlayWindow({ ...size });
     lock(win);
+    win.setAlwaysOnTop(true, 'screen-saver'); // same layer as the rest, or it opens behind the dimmed background
     if (playing) { win.setFocusable(false); win.setSkipTaskbar(true); }
     let drop = null;
     win.on('hide', () => { clearTimeout(drop); drop = setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.destroy(); }, POPUP_KEEP_MS); });
@@ -1564,8 +1690,8 @@ function showPopup(win, x) {
   win.moveTop();
 }
 // Grow / shrink a popup to its content, keeping its bottom edge above the bar.
-function fitPopup(win, height, max) {
-  const h = Math.round(Math.min(max, Math.max(160, Number(height) || 0)));
+function fitPopup(win, height, max, min = 160) {
+  const h = Math.round(Math.min(max, Math.max(min, Number(height) || 0)));
   const b = win.getBounds();
   if (h !== b.height) win.setBounds({ x: b.x, y: b.y + b.height - h, width: b.width, height: h });
 }
@@ -1633,7 +1759,7 @@ async function toggleTasks(x) {
   showPopup(tasks, x);
   updateRam();
   sendIsland();
-  scanApps();
+  if (shown('speedup')) scanApps();
 }
 
 // Windows Update + graphics drivers: 2 min after start, then every 6 h. Never while a
@@ -1658,18 +1784,106 @@ async function checkUpdates() {
   sendIsland();
   sendState();
 }
-async function closeSlotApp() {
-  if (!cfg.slot) return;
-  const { name } = cfg.slot;
-  const { pids } = appslot.usage(cfg.slot);
-  hideSlot();
+async function closeSlotApp(i) {
+  const a = cfg.slots[i];
+  if (!a) return;
+  const { name } = a;
+  const { pids } = appslot.usage(a);
+  if (slot.idx === i) hideSlot();
   const r = await procs.closeApp(pids);
   log(`Closed ${name}: ${pids.length - r.left}/${pids.length} processes`);
   if (r.left) tasks?.webContents.send('ui:toast', `${name} needs admin rights to close`);
   updateRam();
 }
+// ---------- timer ----------
+// Island panel > Timer: hours / minutes / seconds set by the user. The island shows the countdown;
+// at the end an alarm (not the WhatsApp chime) plays and a Windows notification appears, both
+// also while the overlay is closed and the game is in front.
+const TIMER_MAX = 24 * 3600 - 1;
+const timer = { end: 0, total: 0, left: 0, t: null }; // left: remaining ms while paused
+const fmtSecs = (s) => [Math.floor(s / 3600) && `${Math.floor(s / 3600)} h`, Math.floor((s % 3600) / 60) && `${Math.floor((s % 3600) / 60)} min`, s % 60 && `${s % 60} s`].filter(Boolean).join(' ');
+// The island stays up while pinned, so it gets the timer then too.
+function sendTimer() {
+  island.timer = timer.total ? { end: timer.end, left: timer.left, total: timer.total, done: timer.done || 0 } : null;
+  sendIsland();
+  if (!open && pinned && dim?.isVisible()) dim.webContents.send('ui:island', island);
+}
+function runTimer(ms) {
+  clearTimeout(timer.t);
+  Object.assign(timer, { end: Date.now() + ms, left: 0, done: 0 });
+  timer.t = setTimeout(timerDone, ms);
+}
+function timerAction(v) {
+  const op = v?.op;
+  if (op === 'start') {
+    const secs = Math.round(Number(v.secs));
+    if (!(secs > 0)) return;
+    timer.total = Math.min(secs, TIMER_MAX);
+    cfg.timerLast = timer.total;
+    saveCfg();
+    runTimer(timer.total * 1000);
+    log(`Timer: ${fmtSecs(timer.total)}`);
+  } else if (op === 'pause' && timer.end) {
+    clearTimeout(timer.t);
+    Object.assign(timer, { left: Math.max(0, timer.end - Date.now()), end: 0 });
+  } else if (op === 'resume' && timer.left) {
+    runTimer(timer.left);
+  } else if (op === 'add' && (timer.end || timer.left)) {
+    const ms = Math.round(Number(v.secs)) * 1000;
+    if (!(ms > 0)) return;
+    timer.total = Math.min(timer.total + ms / 1000, TIMER_MAX);
+    if (timer.end) runTimer(timer.end - Date.now() + ms); else timer.left += ms;
+  } else if (op === 'stop') {
+    clearTimeout(timer.t);
+    if (timer.end || timer.left) log('Timer stopped');
+    Object.assign(timer, { end: 0, left: 0, total: 0, done: 0, t: null });
+  } else return;
+  sendTimer();
+}
+function timerDone() {
+  Object.assign(timer, { end: 0, left: 0, done: Date.now() });
+  log(`Timer done (${fmtSecs(timer.total)})`);
+  bar?.webContents.send('ui:alarm');
+  if (Notification.isSupported()) new Notification({ title: 'Horus timer', body: `${fmtSecs(timer.total)} is up.`, silent: true }).show();
+  sendTimer();
+  timer.t = setTimeout(() => timerAction({ op: 'stop' }), 2 * 60e3); // "Time's up" stays on the island for 2 minutes
+}
+
+// Settings > Updates > Update: download the installer, then quit; it installs silently and
+// starts the new version in the tray. Without an installer on the release (or in a dev copy)
+// the release page opens instead.
+let updating = false;
+async function installUpdate() {
+  const u = island.update;
+  if (updating || u?.state !== 'available') return;
+  if (!u.setup || !app.isPackaged) { if (u.url?.startsWith('https://github.com/')) shell.openExternal(u.url); return; }
+  updating = true;
+  const progress = (p) => { island.update = { ...u, progress: p }; sendIsland(); };
+  try {
+    progress(0);
+    log(`Downloading update ${u.latest}`);
+    const file = await updates.download(u.setup, progress);
+    log(`Installing update ${u.latest}`);
+    island.update = { ...u, progress: 1, installing: true };
+    sendIsland();
+    if (!(await updates.install(file, process.execPath))) throw new Error('could not start the installer');
+    quit();
+  } catch (e) {
+    updating = false;
+    log('Update download failed:', e.message);
+    island.update = { ...u, failed: true };
+    sendIsland();
+  }
+}
+// Memory menu > Horus: start fresh (back in the tray, the game keeps focus).
+async function restartApp() {
+  log(`Restarted from memory menu (${ramText})`);
+  app.relaunch({ args: [...process.argv.slice(1).filter((a) => a !== '--autostart'), '--autostart'] });
+  await quit();
+}
 function kill(id) {
-  if (id === 'slot') return closeSlotApp();
+  if (id === 'app') return restartApp();
+  if (String(id).startsWith('slot:')) return closeSlotApp(Number(String(id).slice(5)));
   if (id === 'music') destroyMusic();
   else if (id === 'whatsapp') destroyChat();
   else if (id === 'tracker') destroyTracker();
@@ -1815,6 +2029,7 @@ async function adblockTracker(ts) {
 
 app.whenReady().then(async () => {
   ses = session.fromPartition('persist:feeds');
+  noDevices(ses);
   ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   // So the cause of X's "something went wrong" can be seen, X's error responses are logged
   // (path and status only; never query strings, cookies or content).
@@ -1828,7 +2043,7 @@ app.whenReady().then(async () => {
   dim = overlayWindow({ focusable: false });
   dim.setIgnoreMouseEvents(true);
   dim.loadFile(path.join(__dirname, 'vignette.html'));
-  loadSlotIcon();
+  loadSlotIcons();
   bar = overlayWindow({ ...BAR });
   lock(bar);
   await bar.loadFile(path.join(__dirname, 'bar.html'));

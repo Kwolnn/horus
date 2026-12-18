@@ -37,7 +37,11 @@ const DEFAULTS = {
   musicDuck: false,   // pause music while a video has sound (off: both play, user sets the two volumes)
   chatMedia: false,        // allow WhatsApp to use the microphone / camera         // quiet sound on new WhatsApp messages           // null: whichever screen you're on; { id, key }: locked to one screen
   singleBounds: null,
-  slot: null,              // the app on the bar, picked in Settings: { name, id (Start menu id), exe }
+  slots: [],                 // apps on the bar (up to 3), picked in Settings: { name, id (Start menu id), exe }
+  theme: 'glass',          // bar and island color: glass, black, graphite, midnight, aurora, ember, clear
+  show: {},                // Settings > Menus: sections turned off are false (perf, net, speed, timer, ramParts, speedup)
+  timerLast: 15 * 60,       // the timer's last duration in seconds (shown when it opens)
+  updatesSeen: '',         // the updates marked as read in Settings (no dot until something new)
 };
 
 function load(file) {
@@ -64,6 +68,9 @@ function load(file) {
   // Removed settings (view modes, split layout positions).
   delete user.mode;
   delete user.panelBounds;
+  // One app on the bar became up to three.
+  if (user.slot && !Array.isArray(user.slots)) user.slots = [user.slot];
+  delete user.slot;
   // The network ad blocker was retired; turn it off once if an old config still has it on.
   if (!user.adblockRemoved) { user.adblock = false; user.adblockRemoved = true; }
   // If a newly added key's default clashes with a key the user assigned, leave it empty.

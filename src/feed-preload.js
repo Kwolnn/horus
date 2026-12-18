@@ -180,14 +180,7 @@ function applyVolume(m) {
 // our level instead, or there's a loud burst. The level is passed via <html data-ovl-vol>.
 const shareLevel = () => document.documentElement?.setAttribute('data-ovl-vol', String(level()));
 if (contextBridge.executeInMainWorld) {
-  // Sites list cameras and microphones in the background (for their record buttons); that
-  // starts Chromium's camera service, ~60 MB for nothing. The overlay never records.
-  contextBridge.executeInMainWorld({
-    func: () => {
-      const md = navigator.mediaDevices;
-      if (md) md.enumerateDevices = () => Promise.resolve([]);
-    },
-  });
+  // (Camera / microphone listing is blocked for the whole session by no-devices.js.)
   contextBridge.executeInMainWorld({
     func: () => {
       const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');

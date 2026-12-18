@@ -1,5 +1,10 @@
 // Update check against the GitHub releases of the repository set in package.json "updateRepo"
-// ("owner/name"). Checks once at start and then every 12 hours; never downloads anything.
+// ("owner/name"). Checks once at start and then every 12 hours. Downloading the installer only
+// happens when the user clicks Update in Settings (download()).
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
 const pkg = require('../package.json');
 
 const newer = (a, b) => {
@@ -18,9 +23,13 @@ async function check() {
     if (r.status === 404) return { version: pkg.version, state: 'latest' }; // no release yet
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const j = await r.json();
-    return newer(j.tag_name, pkg.version)
-      ? { version: pkg.version, state: 'available', latest: String(j.tag_name).replace(/^v/, ''), url: j.html_url }
-      : { version: pkg.version, state: 'latest' };
+    if (!newer(j.tag_name, pkg.version)) return { version: pkg.version, state: 'latest' };
+    // The installer attached to the release, only from this repository's own downloads.
+    const a = (j.assets || []).find((x) => /^Horus-Setup-[\d.]+\.exe$/.test(x.name) && String(x.browser_download_url).startsWith(`https://github.com/${pkg.updateRepo}/releases/download/`));
+    return {
+      version: pkg.version, state: 'available', latest: String(j.tag_name).replace(/^v/, ''), url: j.html_url,
+      setup: a ? { url: a.browser_download_url, size: a.size, name: a.name } : null,
+    };
   } catch {
     return { version: pkg.version, state: 'error' };
   } finally {
@@ -28,4 +37,49 @@ async function check() {
   }
 }
 
-module.exports = { check, newer };
+// Downloads the installer to the temp folder; onProgress(0..1). Resolves to the file's path.
+async function download(setup, onProgress) {
+  const file = path.join(os.tmpdir(), setup.name);
+  const ctl = new AbortController();
+  let timer = setTimeout(() => ctl.abort(), 30000);
+  const out = fs.createWriteStream(`${file}.part`);
+  try {
+    const r = await fetch(setup.url, { signal: ctl.signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    let got = 0;
+    for await (const chunk of r.body) {
+      clearTimeout(timer);
+      timer = setTimeout(() => ctl.abort(), 30000); // stalled for 30 s: give up
+      got += chunk.length;
+      if (!out.write(chunk)) await new Promise((res) => out.once('drain', res));
+      onProgress?.(setup.size ? Math.min(1, got / setup.size) : 0);
+    }
+    await new Promise((res, rej) => out.end((e) => (e ? rej(e) : res())));
+    if (setup.size && got !== setup.size) throw new Error('incomplete download');
+    fs.renameSync(`${file}.part`, file);
+    return file;
+  } catch (e) {
+    out.destroy();
+    try { fs.unlinkSync(`${file}.part`); } catch {}
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Runs the installer silently once this app has quit, then starts the new version in the tray.
+// Started through WMI so it isn't a child of this app: a child would be ended with it if the app
+// runs inside a job object (some launchers and terminals do that).
+function install(file, exe) {
+  const q = (x) => `'${String(x).replace(/'/g, "''")}'`;
+  const script = `Start-Sleep -Seconds 2; Start-Process -Wait -FilePath ${q(file)} -ArgumentList '/S'; Start-Process -FilePath ${q(exe)} -ArgumentList '--autostart'; Remove-Item -LiteralPath ${q(file)} -ErrorAction SilentlyContinue`;
+  const inner = `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${Buffer.from(script, 'utf16le').toString('base64')}`;
+  const outer = `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${q(inner)} } | Out-Null`;
+  return new Promise((resolve) => {
+    const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', outer], { stdio: 'ignore', windowsHide: true });
+    p.on('exit', (code) => resolve(code === 0));
+    p.on('error', () => resolve(false));
+  });
+}
+
+module.exports = { check, newer, download, install };

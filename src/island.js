@@ -3,8 +3,13 @@ const $ = (id) => document.getElementById(id);
 const fit = () => { if (!$('panel').hidden) overlay.send('islandFit', Math.ceil($('panel').getBoundingClientRect().bottom)); };
 $('hit').onclick = () => overlay.send('islandToggle');
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('panel').hidden) overlay.send('islandToggle'); });
-overlay.onState(({ islandDrop: d }) => {
+overlay.onState(({ islandDrop: d, show }) => {
   $('panel').hidden = !d.open;
+  if (show) {
+    for (const el of document.querySelectorAll('section[data-s]')) el.hidden = show[el.dataset.s] === false;
+    $('none').hidden = [...document.querySelectorAll('section[data-s]')].some((el) => !el.hidden);
+  }
+  if (d.max) $('panel').style.maxHeight = `${d.max - 44}px`; // 44: the island above it
   $('hit').style.width = d.width ? `${d.width}px` : '';
   $('hit').setAttribute('aria-expanded', String(d.open));
   fit();
@@ -78,4 +83,66 @@ overlay.onIsland((d) => {
   fit();
 });
 $('speed').onclick = () => overlay.send('speedTest');
-overlay.send('ready');
+
+// Timer: hours / minutes / seconds typed in, or changed with the arrows or the mouse wheel.
+// While it runs the same digits count down; Pause, +1 min and Stop sit under them.
+const LIMITS = { tH: 23, tM: 59, tS: 59 };
+let tm = null, picked = null; // picked: what the user set, in seconds (null: last used)
+const two = (n) => String(n).padStart(2, '0');
+const parts = (secs) => [Math.floor(secs / 3600), Math.floor((secs % 3600) / 60), secs % 60];
+const setDigits = (secs) => parts(Math.max(0, secs)).forEach((v, i) => { const el = $(['tH', 'tM', 'tS'][i]); if (document.activeElement !== el) el.value = two(v); });
+const readDigits = () => ['tH', 'tM', 'tS'].reduce((sum, id, i) => sum + Math.min(LIMITS[id], Number($(id).value) || 0) * [3600, 60, 1][i], 0);
+const busy = () => !!(tm?.end || tm?.left);
+function step(id, d) {
+  if (busy()) return;
+  const max = LIMITS[id];
+  $(id).value = two(((Number($(id).value) || 0) + d + max + 1) % (max + 1));
+  picked = readDigits();
+  drawTimer();
+}
+for (const b of document.querySelectorAll('[data-step]')) {
+  const [id, d] = b.dataset.step.split(':');
+  b.onclick = () => step(id, Number(d));
+}
+for (const id of Object.keys(LIMITS)) {
+  const el = $(id);
+  el.onwheel = (e) => { e.preventDefault(); step(id, e.deltaY < 0 ? 1 : -1); };
+  el.onfocus = () => el.select();
+  el.oninput = () => { el.value = el.value.replace(/\D/g, '').slice(0, 2); picked = readDigits(); drawTimer(); };
+  el.onblur = () => { el.value = two(Math.min(LIMITS[id], Number(el.value) || 0)); picked = readDigits(); drawTimer(); };
+  el.onkeydown = (e) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step(id, e.key === 'ArrowUp' ? 1 : -1); el.select(); }
+    if (e.key === 'Enter') { el.blur(); $('tMain').click(); }
+  };
+}
+$('tMain').onclick = () => {
+  if (tm?.end) return overlay.send('timer', { op: 'pause' });
+  if (tm?.left) return overlay.send('timer', { op: 'resume' });
+  const secs = tm?.done ? tm.total : readDigits(); // Start again: the same length
+  if (secs > 0) overlay.send('timer', { op: 'start', secs });
+};
+$('tAdd').onclick = () => overlay.send('timer', { op: 'add', secs: 60 });
+$('tStop').onclick = () => { picked = null; overlay.send('timer', { op: 'stop' }); };
+let last = 0;
+function drawTimer() {
+  const run = busy(), done = !!tm?.done;
+  const leftMs = tm?.end ? tm.end - Date.now() : tm?.left || 0;
+  if (run) setDigits(Math.ceil(leftMs / 1000));
+  else if (done) setDigits(0);
+  else if (picked === null) setDigits(last);
+  $('timerBox').className = [run && 'run', tm?.left && 'paused', done && 'done'].filter(Boolean).join(' ');
+  $('tProg').querySelector('i').style.setProperty('--v', run && tm.total ? (100 * leftMs) / (tm.total * 1000) : 0);
+  $('tMain').textContent = tm?.end ? 'Pause' : tm?.left ? 'Resume' : done ? 'Start again' : 'Start';
+  $('tMain').disabled = !run && !done && readDigits() === 0;
+  $('tAdd').hidden = !run;
+  $('tStop').hidden = !run && !done;
+  $('tStop').textContent = done ? 'OK' : 'Stop';
+}
+overlay.onIsland((d) => {
+  tm = d.timer || null;
+  if (d.timerLast) last = d.timerLast;
+  drawTimer();
+});
+setInterval(() => { if (tm?.end && !$('panel').hidden) drawTimer(); }, 1000);
+// Settings > Screen > Bar and island color.
+overlay.onState(({ theme }) => { if (theme) document.documentElement.dataset.theme = theme; });

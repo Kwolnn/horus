@@ -23,7 +23,10 @@
   #spark { width: 80px; height: 18px; stroke: #7ee2a8; }
   #spark.unstable { stroke: #ffd166; } #spark.down { stroke: #ff6b6b; }
   #nrate { font-size: 12px; min-width: 132px; }
-  #upd svg { width: 15px; height: 15px; }
+  #upd svg, #timer svg { width: 15px; height: 15px; }
+  #timer { color: #6ea8ff; } #timer b { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+  #timer.done, #timer.done b { color: #ffd166; }
+  #timer.paused b { color: var(--dim); }
   #upd.latest { color: #7ee2a8; } #upd.available { color: #ffd166; font-weight: 600; }
   #more { width: 14px; height: 14px; margin: 0 8px 0 2px; color: var(--dim); transition: transform .15s; }
   #more.open { transform: rotate(180deg); }
@@ -39,6 +42,7 @@
     <svg id="spark" viewBox="0 0 80 18" preserveAspectRatio="none"><polyline id="sparkLine" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
     <span id="nrate" class="muted"></span>
   </span>
+  <span id="timer" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><b id="timerT"></b></span>
   <span id="upd" hidden title=""></span>
   <span id="chat" hidden><svg viewBox="0 0 24 24"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.3-1.2z"/></svg><b id="chatN"></b></span>
   <svg id="more" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>

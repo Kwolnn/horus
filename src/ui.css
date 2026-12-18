@@ -7,13 +7,21 @@
   --c: #c9c9d6;
   --g: linear-gradient(90deg, #c9c9d6, #8e8ea0);
 }
+/* Bar and island colors (Settings > Screen). Glass is the default above. */
+[data-theme="glass"] { --glass: linear-gradient(180deg, rgba(28, 28, 36, .94), rgba(14, 14, 19, .94)); }
+[data-theme="black"] { --glass: #000; --line: rgba(255, 255, 255, .1); }
+[data-theme="graphite"] { --glass: linear-gradient(180deg, #2a2b30, #1d1e22); --line: rgba(255, 255, 255, .1); }
+[data-theme="midnight"] { --glass: linear-gradient(180deg, rgba(22, 32, 64, .96), rgba(9, 13, 32, .96)); --line: rgba(130, 160, 255, .16); }
+[data-theme="aurora"] { --glass: linear-gradient(110deg, rgba(42, 22, 70, .96), rgba(14, 46, 56, .96)); --line: rgba(160, 200, 255, .14); }
+[data-theme="ember"] { --glass: linear-gradient(180deg, rgba(58, 22, 16, .96), rgba(22, 10, 9, .96)); --line: rgba(255, 150, 110, .16); }
+[data-theme="clear"] { --glass: rgba(10, 10, 14, .55); --line: rgba(255, 255, 255, .14); }
 [data-p="youtube"] { --c: #ff4d5e; --g: linear-gradient(90deg, #ff3d4f, #ff8a5c); }
 [data-p="tiktok"] { --c: #2ee6e0; --g: linear-gradient(90deg, #25f4ee, #fe2c55); }
 [data-p="instagram"] { --c: #f0558f; --g: linear-gradient(90deg, #feda75, #fa7e1e 30%, #d62976 60%, #962fbf 85%, #4f5bd5); }
 [data-p="x"] { --c: #e7e9ea; --g: linear-gradient(90deg, #ffffff, #8b98a5); }
 [data-p="tracker"] { --c: #ffb547; --g: linear-gradient(90deg, #ffb547, #ff7a45); }
 [data-p="whatsapp"] { --c: #25d366; --g: linear-gradient(90deg, #25d366, #128c7e); }
-[data-p="slot"] { --c: #b794f6; --g: #b794f6; }
+[data-p^="slot"] { --c: #b794f6; --g: #b794f6; }
 [data-p="music"] { --c: #ff5b7f; --g: linear-gradient(90deg, #ff2e63, #a855f7); }
 
 * { box-sizing: border-box; }

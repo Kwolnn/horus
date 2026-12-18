@@ -6,7 +6,7 @@
   #hit { flex: none; width: 100%; height: 36px; padding: 0; border-radius: 18px; }
   #hit:hover { background: rgba(255, 255, 255, .06); }
   #hit:active { transform: none; }
-  #panel { flex: none; width: 340px; margin-top: 8px; padding: 6px 14px 12px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+  #panel { flex: none; width: 340px; margin-top: 8px; padding: 6px 14px 12px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line);; overflow-y: auto; scrollbar-width: thin; }
   #panel[hidden] { display: none; }
   h3 { display: flex; align-items: center; height: 34px; margin: 0; padding: 0 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
   h3 + .meter { margin-top: 0; }
@@ -20,7 +20,9 @@
   .meter em { font-style: normal; }
   .meter em.hot { color: #ffd166; } .meter em.max { color: #ff6b6b; }
   #mCpu { --m: #6ea8ff; } #mGpu { --m: #7ee2a8; } #mVram { --m: #7ee2a8; } #mRam { --m: #b794f6; }
-  #line { height: 1px; margin: 8px 8px 2px; background: var(--line); }
+  section:not([hidden]) ~ section:not([hidden]) { margin-top: 8px; padding-top: 2px; border-top: 1px solid var(--line); }
+  section[data-s="timer"]:not([hidden]) ~ section, section ~ section[data-s="timer"]:not([hidden]) { margin-top: 12px; }
+  #none { margin: 8px; color: var(--dim); font-size: 12px; line-height: 1.4; }
   [hidden] { display: none !important; }
   #speed { margin-left: auto; height: 26px; background: rgba(255, 255, 255, .08); font-size: 12px; color: var(--ink); }
   #speed:hover { background: rgba(255, 255, 255, .15); }
@@ -39,26 +41,64 @@
   .tile:not(.run) i { display: none; }
   .tile.wait i { width: 35%; animation: slide 1s ease-in-out infinite alternate; }
   @keyframes slide { from { left: 0; } to { left: 65%; } }
+  #timerBox { margin: 2px 8px 0; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+  #dial { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .seg { display: flex; flex-direction: column; align-items: center; width: 70px; }
+  .seg button { width: 100%; height: 18px; padding: 0; border-radius: 6px; color: var(--dim); }
+  .seg button:hover { background: rgba(255, 255, 255, .08); color: var(--ink); }
+  .seg button svg { width: 14px; height: 14px; }
+  .seg input { width: 100%; height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font-family: inherit; font-size: 32px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; text-align: center; outline: none; letter-spacing: -.02em; }
+  .seg input:hover { background: rgba(255, 255, 255, .05); }
+  .seg input:focus { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(110, 168, 255, .55); }
+  .seg small { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .colon { font-size: 28px; font-weight: 700; color: var(--dim); padding-bottom: 14px; }
+  #timerBox.run .seg button { visibility: hidden; }
+  #timerBox.run .seg input { pointer-events: none; }
+  #timerBox.done .seg input { color: #ffd166; }
+  #tProg { height: 3px; margin: 10px 4px 0; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+  #tProg i { display: block; height: 100%; width: calc(var(--v, 0) * 1%); background: #6ea8ff; transition: width 1s linear; }
+  #timerBox.paused #tProg i { background: var(--dim); }
+  #timerBox:not(.run) #tProg { visibility: hidden; }
+  #tBtns { display: flex; gap: 6px; margin-top: 10px; }
+  #tBtns button { flex: 1; height: 32px; border-radius: 9px; background: rgba(255, 255, 255, .08); color: var(--ink); font-size: 12px; font-weight: 600; }
+  #tBtns button:hover { background: rgba(255, 255, 255, .15); }
+  #tBtns button.main { background: #6ea8ff; color: #0b1020; }
+  #tBtns button.main:hover { background: #8cbaff; }
+  #tBtns button:disabled { opacity: .4; cursor: default; }
   #nHint { margin: 4px 8px 0; font-size: 11px; line-height: 1.4; }
   #nHint:empty { display: none; }
 </style>
 <button id="hit" title="Performance and connection" aria-label="Performance and connection" aria-expanded="false"></button>
 <div id="panel" hidden>
+  <section data-s="perf">
   <h3>Performance</h3>
   <div class="meter" id="mCpu"><div><b>CPU</b><small></small><span>…</span></div><i></i></div>
   <div class="meter" id="mGpu" hidden><div><b>GPU</b><small></small><span></span></div><i></i></div>
   <div class="meter" id="mVram" hidden><div><b>GPU memory</b><span></span></div><i></i></div>
   <div class="meter" id="mRam"><div><b>RAM</b><span>…</span></div><i></i></div>
-  <div id="line"></div>
+  </section>
+  <section data-s="net">
   <h3>Connection</h3>
   <div class="nrow"><span>Router</span><span id="nRouter" class="nval">…</span></div>
   <div class="nrow"><span>Internet</span><span id="nNet" class="nval">…</span></div>
   <div class="nrow"><span>Last drop</span><span id="nDrop" class="nval">none</span></div>
   <p id="nHint"></p>
+  </section>
+  <section data-s="speed">
   <h3>Speed test<button id="speed">Start</button></h3>
   <div id="tiles">
     <div class="tile empty" id="tDown"><div><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Download</div><p><b>–</b>Mbit/s</p><small></small><i></i></div>
     <div class="tile empty" id="tUp"><div><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Upload</div><p><b>–</b>Mbit/s</p><small></small><i></i></div>
   </div>
+  </section>
+  <section data-s="timer">
+  <h3>Timer</h3>
+  <div id="timerBox">
+    <div id="dial"><div class="seg"><button data-step="tH:1" tabindex="-1" aria-label="More hours"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><input id="tH" inputmode="numeric" maxlength="2" value="00" aria-label="hours"><button data-step="tH:-1" tabindex="-1" aria-label="Less hours"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><small>hours</small></div><span class="colon">:</span><div class="seg"><button data-step="tM:1" tabindex="-1" aria-label="More min"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><input id="tM" inputmode="numeric" maxlength="2" value="00" aria-label="min"><button data-step="tM:-1" tabindex="-1" aria-label="Less min"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><small>min</small></div><span class="colon">:</span><div class="seg"><button data-step="tS:1" tabindex="-1" aria-label="More sec"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><input id="tS" inputmode="numeric" maxlength="2" value="00" aria-label="sec"><button data-step="tS:-1" tabindex="-1" aria-label="Less sec"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><small>sec</small></div></div>
+    <div id="tProg"><i></i></div>
+    <div id="tBtns"><button id="tMain" class="main">Start</button><button id="tAdd" hidden>+1 min</button><button id="tStop" hidden>Stop</button></div>
+  </div>
+  </section>
+  <p id="none" hidden>Everything here is turned off. Turn parts back on in Settings &gt; Menus.</p>
 </div>
 <script src="island.js"></script></html>

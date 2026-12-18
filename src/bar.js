@@ -22,8 +22,8 @@ overlay.onState((s) => {
   $('trackerBtn').classList.toggle('shown', !!tr.shown);
   $('trackerDot').hidden = !tr.match;
   $('trackerBtn').title = tr.match ? 'Tracker: LoL match, enemy stats ready' : 'Tracker: game stats';
-  slotButton(s.slot);
-  $('keysBtn').classList.toggle('dot', !!s.updates);
+  slotButtons(s.slots || []);
+  $('keysBtn').classList.toggle('has-update', !!s.updates);
   $('keysBtn').title = s.updates ? 'Settings: updates available' : 'Settings';
   $('mixerBtn').classList.toggle('shown', !!s.mixer);
   $('chatBtn').classList.toggle('loaded', !!c.loaded);
@@ -50,11 +50,22 @@ overlay.onState((s) => {
   music(s.music || {});
 });
 
-// The app the user put on the bar (its icon, or the first letter if it has none).
-function slotButton(a) {
-  const b = $('slotBtn');
-  b.hidden = !a;
-  if (!a) return;
+// The apps the user put on the bar (their icon, or the first letter if there's none).
+function slotButtons(list) {
+  const box = $('slots');
+  while (box.children.length > list.length) box.lastChild.remove();
+  list.forEach((a, i) => {
+    let b = box.children[i];
+    if (!b) {
+      b = document.createElement('button');
+      b.className = 'slotBtn';
+      b.onclick = () => overlay.send('slot', i);
+      box.append(b);
+    }
+    slotButton(b, a);
+  });
+}
+function slotButton(b, a) {
   b.classList.toggle('shown', a.shown);
   b.title = `${a.name}: show / hide`;
   b.setAttribute('aria-label', a.name);
@@ -148,4 +159,29 @@ overlay.onDing(() => {
   }
 });
 
+// Timer alarm: a soft three-note bell, played three times (unlike the short WhatsApp chime).
+overlay.onAlarm(() => {
+  audio ||= new AudioContext();
+  const t0 = audio.currentTime + 0.05;
+  for (let r = 0; r < 3; r++) {
+    [523.25, 659.25, 783.99].forEach((f, i) => {
+      const t = t0 + r * 1.1 + i * 0.16;
+      for (const [mult, vol] of [[1, 0.09], [2, 0.025], [3, 0.01]]) { // a few overtones sound like a bell
+        const o = audio.createOscillator();
+        const g = audio.createGain();
+        o.type = 'sine';
+        o.frequency.value = f * mult;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        o.connect(g).connect(audio.destination);
+        o.start(t);
+        o.stop(t + 0.95);
+      }
+    });
+  }
+});
+
 $('musicStart').innerHTML = icon('music');
+// Settings > Screen > Bar and island color.
+overlay.onState(({ theme }) => { if (theme) document.documentElement.dataset.theme = theme; });

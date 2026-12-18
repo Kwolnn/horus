@@ -21,13 +21,13 @@ overlay.onRam((r) => {
     row.append(dot, name, mb);
     if (p.kill) {
       const b = document.createElement('button');
-      b.title = `Close ${p.name}`;
+      b.title = p.restart ? 'Restart Horus (frees its memory, back in the tray)' : `Close ${p.name}`;
       const look = () => {
         b.className = sureId === p.id ? 'sure' : '';
         b.disabled = closing.has(p.id);
         if (b.disabled) b.textContent = '…';
         else if (sureId === p.id) b.textContent = 'Sure?';
-        else b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        else b.innerHTML = p.restart ? '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       };
       look();
       b.onclick = () => {
@@ -56,7 +56,22 @@ overlay.onRam((r) => {
     fill.style.width = `${Math.round((p.mb / max) * 100)}%`;
     bar.append(fill);
     if (p.color) for (const el of [row, bar]) { el.style.setProperty('--c', p.color); el.style.setProperty('--g', p.color); }
-    return [row, bar];
+    // Horus split by what each of its processes does.
+    const inner = (p.inner || []).map((x) => {
+      const sub = document.createElement('div');
+      sub.className = `sub${x.id === 'camera' ? ' warn' : ''}`;
+      sub.title = x.why;
+      const n = document.createElement('span');
+      n.textContent = x.name;
+      const v = document.createElement('span');
+      v.className = 'mb';
+      v.textContent = x.text;
+      const meter = document.createElement('i');
+      meter.style.setProperty('--v', Math.round((x.mb / Math.max(p.mb, 1)) * 100));
+      sub.append(n, v, meter);
+      return sub;
+    });
+    return [row, bar, ...inner];
   }));
   overlay.send('tasksFit', Math.ceil(document.body.scrollHeight));
 });
@@ -105,6 +120,11 @@ overlay.onIsland((d) => {
   overlay.send('tasksFit', Math.ceil(document.body.scrollHeight));
 });
 $('rescan').onclick = () => overlay.send('scan');
+overlay.onState(({ show }) => {
+  if (!show || $('speedup').hidden === (show.speedup === false)) return;
+  $('speedup').hidden = show.speedup === false;
+  overlay.send('tasksFit', Math.ceil(document.body.scrollHeight));
+});
 
 overlay.onToast?.((t) => { $('apps').prepend(hint(t)); });
 overlay.send('ready');
