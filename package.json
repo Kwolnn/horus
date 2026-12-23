@@ -1,6 +1,6 @@
 {
   "name": "horus",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "An in-game overlay: Shorts, TikTok, Reels, X, YouTube Music, WhatsApp, game stats and system tools on top of your game",
   "main": "src/main.js",
