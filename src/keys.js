@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const NAMES = { toggle: 'Show / hide', pin: 'Pin video', quit: 'Quit app' };
+const NAMES = { toggle: 'Show / hide', pin: 'Pin video', quit: 'Quit app', muteGame: 'Mute the game' };
 const HELP = '';
 const SPECIAL = {
   Space: 'Space', Tab: 'Tab', Enter: 'Enter', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
@@ -79,6 +79,8 @@ $('close').onclick = () => overlay.send('closeKeys');
 $('autostart').onclick = () => overlay.send('autostart');
 overlay.onState((s) => $('autostart').classList.toggle('on', !!s.autostart));
 $('island').onclick = () => overlay.send('island');
+$('trackerOn').onclick = () => overlay.send('trackerOn', !$('trackerOn').classList.contains('on'));
+overlay.onState((s) => $('trackerOn').classList.toggle('on', s.tracker?.on !== false));
 const setLoc = () => { const v = $('locInput').value.trim(); if (v) { overlay.send('locSearch', v); $('locInput').value = ''; } };
 $('locSet').onclick = setLoc;
 $('locInput').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') setLoc(); };
@@ -93,7 +95,7 @@ $('musicDuck').onclick = () => overlay.send('musicDuck');
 overlay.onState((s) => $('musicDuck').classList.toggle('on', !!s.music?.duck));
 $('chatSound').onclick = () => overlay.send('chatSound');
 overlay.onState((s) => $('chatSound').classList.toggle('on', !!s.chat?.sound));
-overlay.onState((s) => { $('lite').classList.toggle('on', !!s.lite); $('updDot').hidden = !s.updates; $('updSeen').hidden = !s.updatesAny; $('updSeen').classList.toggle('on', !!s.updatesSeen); });
+overlay.onState((s) => { $('lite').classList.toggle('on', !!s.lite); $('updDot').hidden = !s.updates; $('updSeen').classList.toggle('on', !!s.updatesSeen); });
 $('updSeen').onclick = () => overlay.send('updatesSeen', !$('updSeen').classList.contains('on'));
 $('lite').onclick = () => overlay.send('lite');
 $('mouse').onclick = () => overlay.send('mouse');

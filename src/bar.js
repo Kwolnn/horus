@@ -18,6 +18,7 @@ const setSlider = (el, v) => { if (document.activeElement !== el) el.value = v; 
 overlay.onState((s) => {
   const c = s.chat || {};
   const tr = s.tracker || {};
+  $('trackerBtn').hidden = tr.on === false;
   $('trackerBtn').classList.toggle('loaded', !!tr.loaded);
   $('trackerBtn').classList.toggle('shown', !!tr.shown);
   $('trackerDot').hidden = !tr.match;

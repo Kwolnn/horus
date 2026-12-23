@@ -75,6 +75,8 @@ if (!Array.isArray(cfg.slots)) cfg.slots = [];
 const SLOTS_MAX = 3;
 const SLOT_WIDTH = 42; // room on the bar for each app button
 BAR.width += SLOT_WIDTH * cfg.slots.length;
+const TRACKER_WIDTH = 42; // the Tracker button and its gap, left out when the Tracker is off
+if (cfg.tracker === false) BAR.width -= TRACKER_WIDTH;
 
 let ses, bar, dim, drop, keys, tasks, mixer, tray;
 let open = false;
@@ -105,7 +107,7 @@ function sendState() {
     current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, island: cfg.island !== false, islandDrop: { open: islandDrop.open, width: islandDrop.rect?.width || 0, max: dropMax() }, show: Object.fromEntries(SECTIONS.map((k) => [k, shown(k)])), theme: THEMES.includes(cfg.theme) ? cfg.theme : 'glass', updates: updatesPending(), updatesAny: anyUpdates(), updatesSeen: updatesSeen(), location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
     displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, name: displayName(d, i), chosen: chosenDisplay()?.id === d.id })),
     displayLocked: !!chosenDisplay(),
-    tracker: { loaded: !!tracker.view, shown: !!tracker.win?.isVisible(), tab: tracker.tab, side: tracker.side, match: tracker.match ? { allies: tracker.match.allies, enemies: tracker.match.enemies } : null },
+    tracker: { on: cfg.tracker !== false, loaded: !!tracker.view, shown: !!tracker.win?.isVisible(), tab: tracker.tab, side: tracker.side, match: tracker.match ? { allies: tracker.match.allies, enemies: tracker.match.enemies } : null },
     chat: { loaded: !!chat.view, shown: !!chat.win?.isVisible(), unread: chat.unread, sound: cfg.chatSound, media: !!cfg.chatMedia },
     music: { loaded: !!music.view, shown: !!music.win?.isVisible(), owns: music.owns, duck: !!cfg.musicDuck, volume: cfg.musicVolume, ...music.info },
   };
@@ -648,6 +650,7 @@ function createTracker() {
   sendState();
 }
 function showTracker(on) {
+  if (on && cfg.tracker === false) return;
   if (on && !tracker.view) createTracker();
   if (!tracker.win) return;
   if (on && open) {
@@ -662,6 +665,7 @@ function showTracker(on) {
   sendState();
 }
 function trackerGo(tab, side) {
+  if (cfg.tracker === false) return;
   if (tab) tracker.tab = tab;
   if (side) tracker.side = side;
   if (!tracker.view) return showTracker(true);
@@ -676,9 +680,21 @@ function destroyTracker() {
   Object.assign(tracker, { win: null, view: null });
   sendState();
 }
+// Settings > General: the Tracker off hides its button and stops looking for LoL matches.
+function setTrackerOn(on) {
+  if ((cfg.tracker !== false) === on) return;
+  cfg.tracker = on;
+  saveCfg();
+  if (!on) { destroyTracker(); Object.assign(tracker, { match: null, fresh: false, misses: 0 }); }
+  BAR.width += on ? TRACKER_WIDTH : -TRACKER_WIDTH;
+  if (open) placeFullscreen();
+  log(`Tracker ${on ? 'on' : 'off'}`);
+  sendState();
+}
 // Is a LoL match running? Asks the game's own local API every 5 s (a refused connection when
 // LoL isn't running costs nothing).
 async function pollLol() {
+  if (cfg.tracker === false) return;
   let m = null;
   try { m = await gameStats.lolMatch(); } catch {}
   if (!m) {
@@ -1047,15 +1063,9 @@ function sendIsland() {
   for (const w of [drop, tasks, keys]) if (w?.isVisible()) w.webContents.send('ui:island', island);
 }
 // Something to install, or a restart to finish installing: dot on the Settings button.
-// "Mark as read" in Settings > Updates hides the dot and the island badge until something new shows up.
+// "Hide update alerts" in Settings > Updates turns the dot and the island badge off until it is turned back on.
 const anyUpdates = () => island.update?.state === 'available' || !!island.system?.pending || !!island.system?.windows.reboot;
-const updatesKey = () => JSON.stringify([
-  island.update?.state === 'available' ? island.update.latest : '',
-  (island.system?.windows.updates || []).map((u) => u.title),
-  (island.system?.gpus || []).filter((g) => g.state === 'update').map((g) => `${g.name} ${g.latest}`),
-  !!island.system?.windows.reboot,
-]);
-const updatesSeen = () => anyUpdates() && cfg.updatesSeen === updatesKey();
+const updatesSeen = () => !!cfg.updatesQuiet;
 const updatesPending = () => anyUpdates() && !updatesSeen();
 
 // The vignette window lets every click through, so a small window lies over the island to take
@@ -1263,7 +1273,27 @@ const KEY_ACTIONS = {
   toggle,
   pin: () => (pinned ? unpin() : pin()),
   quit,
+  muteGame,
 };
+// These work with the overlay closed too (in game); the others only while it is open.
+const ALWAYS = new Set(['toggle', 'muteGame']);
+
+// Mutes or unmutes the game: the window in front, or the one the overlay opened over.
+// Its sound is found by exe name, or by any app in the same folder (games that play sound
+// from a helper process).
+const SHELL_EXE = /\\(explorer|SearchHost|StartMenuExperienceHost|ShellExperienceHost|TextInputHost)\.exe$/i;
+function muteGame() {
+  const pid = open ? foreground.savedPid() : appslot.frontPid();
+  const file = pid > 0 ? procs.imagePath(pid) : '';
+  const say = (t) => { log(t); if (open) toast(t); };
+  if (!file || file.toLowerCase() === process.execPath.toLowerCase() || SHELL_EXE.test(file)) return say('No game in front to mute');
+  const exe = path.basename(file).toLowerCase(), dir = path.dirname(file).toLowerCase();
+  const hits = (audio.list()?.apps || []).filter((a) => a.key === exe || (a.file && path.dirname(a.file).toLowerCase() === dir));
+  if (!hits.length) return say(`${path.basename(file, path.extname(file))} has no sound right now`);
+  const mute = !hits.every((a) => a.muted);
+  for (const a of hits) audio.set(a.key, { muted: mute });
+  say(`${hits[0].name} ${mute ? 'muted' : 'unmuted'}`);
+}
 let recording = false;
 
 // A held key auto-repeats on Windows; don't let the overlay flicker open-closed-open.
@@ -1299,7 +1329,7 @@ function applyKeys() {
   const bad = [];
   for (const [name, fn] of Object.entries(KEY_ACTIONS)) {
     const key = cfg.hotkeys[name];
-    if (key && (name === 'toggle' || open) && !tryRegister(key, once(name, fn))) bad.push(key);
+    if (key && (ALWAYS.has(name) || open) && !tryRegister(key, once(name, fn))) bad.push(key);
   }
   if (music.view) for (const [key, cmd] of Object.entries(MEDIA_KEYS)) tryRegister(key, () => musicAction(cmd));
   if (bad.length) toast(`${bad.join(', ')} is taken by another app, change it in Settings`);
@@ -1314,7 +1344,7 @@ setInterval(() => {
   if (recording) return;
   for (const [name, fn] of Object.entries(KEY_ACTIONS)) {
     const key = cfg.hotkeys[name];
-    if (!key || !(name === 'toggle' || open)) continue;
+    if (!key || !(ALWAYS.has(name) || open)) continue;
     const down = foreground.comboDown(key);
     if (down && !polled[name]) once(name, fn, 'poll')();
     polled[name] = down;
@@ -1449,7 +1479,7 @@ ipcMain.on('ui:action', (e, action, v) => {
     islandFit: () => { if (islandDrop.open && Number.isFinite(v)) { islandDrop.height = Math.min(dropMax(), Math.max(60, v)); placeDrop(); } },
     kill: () => kill(v),
     updatesSeen: () => {
-      cfg.updatesSeen = v ? updatesKey() : '';
+      cfg.updatesQuiet = !!v;
       saveCfg();
       sendState();
       sendIsland();
@@ -1476,6 +1506,7 @@ ipcMain.on('ui:action', (e, action, v) => {
     tracker: () => showTracker(!tracker.win?.isVisible()),
     trackerTab: () => { if (gameStats.SITES[v]) trackerGo(v); else if (v === 'enemies' || v === 'allies') trackerGo('lol', v); },
     trackerClose: destroyTracker,
+    trackerOn: () => setTrackerOn(!!v),
     chatHide: () => showChat(false),
     chatClose: destroyChat,
     adblock: async () => {
