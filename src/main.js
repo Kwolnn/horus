@@ -974,8 +974,6 @@ function setEnabled(id, on) {
   }
   saveCfg();
   refresh();
-  // If the last feed was turned off the overlay is music-only: open the music page if idle.
-  if (!enabled().length && open && !music.info.playing) showMusic(true);
 }
 
 // ---------- switching feeds ----------

@@ -23,7 +23,7 @@ Electron 45, `koffi` (user32 / shell32 calls), `@ghostery/adblocker-electron` (o
 ## How it behaves
 
 - Hotkeys: Ctrl+Shift+X show/hide, Ctrl+Shift+C copy link, Ctrl+Shift+End quit. A hotkey fires once per key press (held keys don't repeat).
-- No modes: right-click a feed on the bar to turn it on/off; the wheel rotates between feeds that are on. All off = music only.
+- No modes: right-click a feed on the bar to turn it on/off; the wheel rotates between feeds that are on. All off = just the bar (music opens only when you click it).
 - Memory: only the current and next feed are loaded; everything is unloaded after 10 minutes hidden. Music loads on demand and unloads after 10 minutes paused.
 - Focus: the overlay takes focus over borderless games; over exclusive fullscreen games (SHQueryUserNotificationState = 3) it doesn't, so the game doesn't minimize.
 - Screen: Settings > Screen locks the overlay to one monitor, shown by its Windows name and resolution, or "Both screens".
