@@ -1,5 +1,11 @@
 # Horus
 
+![Horus over a game: Reels, performance and memory menus](docs/s1.jpg)
+
+![TikTok over Rocket League](docs/s2.jpg)
+
+![The bar and island over Valorant](docs/s3.jpg)
+
 An in-game overlay for Windows: Shorts, TikTok, Reels, X, YouTube Music and WhatsApp on top of your game, plus performance, connection and update info.
 
 ## Install
