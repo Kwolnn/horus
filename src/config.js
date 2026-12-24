@@ -14,6 +14,7 @@ const DEFAULTS = {
   },
   order: ['youtube', 'tiktok', 'instagram', 'x'],
   disabled: [],
+  xMuted: false,           // the X video mute button was last used to mute: new X videos start muted
   wheelSkip: ['x'],        // feeds the mouse wheel doesn't switch to (Settings > Menus); their wheel scrolls inside
   xScroll: 'snap',         // X wheel: snap = one post per notch, free = fine scrolling
   muted: false,

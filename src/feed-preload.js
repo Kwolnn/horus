@@ -207,14 +207,27 @@ ipcRenderer.on('feed:volume', (_e, v) => {
   for (const m of document.querySelectorAll('video, audio')) applyVolume(m);
 });
 
-// Sites start muted; the overlay manages sound, so unmute the site.
+// Sites start muted; the overlay manages sound, so unmute the site. On X the video's own mute
+// button is remembered instead: muted once, every next video starts muted, until unmuted.
 const unmuted = new WeakSet();
+let xMuted = false;
+ipcRenderer.on('feed:xmuted', (_e, v) => { xMuted = !!v; });
 function unmute(v) {
   applyVolume(v);
   if (unmuted.has(v)) return;
   unmuted.add(v);
-  v.muted = false;
+  v.muted = platform === 'x' ? xMuted : false;
 }
+// Only a mute change right after a click or key press is the user's (the site mutes videos itself too).
+let userAt = -1e9;
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { userAt = performance.now(); }, true);
+document.addEventListener('volumechange', (e) => {
+  const v = e.target;
+  if (platform !== 'x' || !(v instanceof HTMLMediaElement) || !unmuted.has(v) || v.muted === xMuted) return;
+  if (performance.now() - userAt > 1500) return;
+  xMuted = v.muted;
+  ipcRenderer.send('feed:xmuted', xMuted);
+}, true);
 
 // When a video moves to a new card it sometimes sticks on the old frame; force a repaint.
 function repaint(v) {

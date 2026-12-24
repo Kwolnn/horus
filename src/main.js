@@ -265,6 +265,7 @@ function createPanel(id) {
     fitView(p);
     wc.send('feed:mixed', mixing(id));
     wc.send('feed:xscroll', cfg.xScroll);
+    if (id === 'x') wc.send('feed:xmuted', !!cfg.xMuted);
     wc.send('feed:volume', cfg.volume);
     wc.send('feed:active', shouldPlay(id));
   });
@@ -1461,6 +1462,12 @@ ipcMain.handle('feed:key', (e, key) => {
   if (!feedId(e.sender) || !['Up', 'Down'].includes(key)) return;
   e.sender.sendInputEvent({ type: 'keyDown', keyCode: key });
   e.sender.sendInputEvent({ type: 'keyUp', keyCode: key });
+});
+ipcMain.on('feed:xmuted', (e, v) => {
+  if (feedId(e.sender) !== 'x' || !!v === !!cfg.xMuted) return;
+  cfg.xMuted = !!v;
+  saveCfg();
+  log(`X videos now start ${cfg.xMuted ? 'muted' : 'with sound'}`);
 });
 ipcMain.on('feed:wheel', (e, dir) => { if (feedId(e.sender) === current) step(dir > 0 ? 1 : -1); });
 ipcMain.on('feed:advanced', (e) => { const id = feedId(e.sender); if (id) stash(id); });
