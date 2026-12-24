@@ -14,7 +14,7 @@ const DEFAULTS = {
   },
   order: ['youtube', 'tiktok', 'instagram', 'x'],
   disabled: [],
-  xMuted: false,           // the X video mute button was last used to mute: new X videos start muted
+  muteMem: { x: false, igStories: false }, // the site's mute button was last used to mute (X, Instagram stories): new videos start muted
   wheelSkip: ['x'],        // feeds the mouse wheel doesn't switch to (Settings > Menus); their wheel scrolls inside
   xScroll: 'snap',         // X wheel: snap = one post per notch, free = fine scrolling
   muted: false,
@@ -78,6 +78,8 @@ function load(file) {
   // "Mark as read" was forgotten whenever the update list changed; it is now a setting that stays.
   if (user.updatesSeen) user.updatesQuiet = true;
   delete user.updatesSeen;
+  if (user.xMuted !== undefined) user.muteMem = { ...DEFAULTS.muteMem, ...user.muteMem, x: !!user.xMuted };
+  delete user.xMuted;
   // The network ad blocker was retired; turn it off once if an old config still has it on.
   if (!user.adblockRemoved) { user.adblock = false; user.adblockRemoved = true; }
   // If a newly added key's default clashes with a key the user assigned, leave it empty.

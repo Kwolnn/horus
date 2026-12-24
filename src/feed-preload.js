@@ -207,26 +207,30 @@ ipcRenderer.on('feed:volume', (_e, v) => {
   for (const m of document.querySelectorAll('video, audio')) applyVolume(m);
 });
 
-// Sites start muted; the overlay manages sound, so unmute the site. On X the video's own mute
-// button is remembered instead: muted once, every next video starts muted, until unmuted.
-const unmuted = new WeakSet();
-let xMuted = false;
-ipcRenderer.on('feed:xmuted', (_e, v) => { xMuted = !!v; });
+// Sites start muted; the overlay manages sound, so unmute the site. On X and in Instagram stories
+// the site's own mute button is remembered instead: muted once, every next video starts muted,
+// until unmuted. (Stories reuse one video element, so it is set again for each new video.)
+const muteMem = { x: false, igStories: false };
+ipcRenderer.on('feed:mutemem', (_e, m) => { for (const k of Object.keys(muteMem)) muteMem[k] = !!m?.[k]; });
+const memKey = () => (platform === 'x' ? 'x' : platform === 'instagram' && location.pathname.startsWith('/stories/') ? 'igStories' : '');
+const setUp = new WeakMap(); // video -> the source its sound was set for
 function unmute(v) {
   applyVolume(v);
-  if (unmuted.has(v)) return;
-  unmuted.add(v);
-  v.muted = platform === 'x' ? xMuted : false;
+  const k = memKey();
+  const src = k ? v.currentSrc || v.src : '';
+  if (setUp.has(v) && setUp.get(v) === src) return;
+  setUp.set(v, src);
+  v.muted = k ? muteMem[k] : false;
 }
 // Only a mute change right after a click or key press is the user's (the site mutes videos itself too).
 let userAt = -1e9;
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { userAt = performance.now(); }, true);
 document.addEventListener('volumechange', (e) => {
-  const v = e.target;
-  if (platform !== 'x' || !(v instanceof HTMLMediaElement) || !unmuted.has(v) || v.muted === xMuted) return;
+  const v = e.target, k = memKey();
+  if (!k || !(v instanceof HTMLMediaElement) || !setUp.has(v) || v.muted === muteMem[k]) return;
   if (performance.now() - userAt > 1500) return;
-  xMuted = v.muted;
-  ipcRenderer.send('feed:xmuted', xMuted);
+  muteMem[k] = v.muted;
+  ipcRenderer.send('feed:mutemem', k, v.muted);
 }, true);
 
 // When a video moves to a new card it sometimes sticks on the old frame; force a repaint.
