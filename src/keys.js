@@ -208,6 +208,26 @@ $('menuRows').replaceChildren(...MENU_PARTS.map(([key, name, hint]) => {
 }));
 overlay.onState(({ show }) => { for (const b of document.querySelectorAll('[data-show]')) b.classList.toggle('on', show?.[b.dataset.show] !== false); });
 
+// Which feeds the mouse wheel switches between.
+let wheelKey = '';
+overlay.onState(({ platforms }) => {
+  const key = JSON.stringify(platforms?.map((p) => [p.id, p.label, p.wheel]));
+  if (!platforms || key === wheelKey) return;
+  wheelKey = key;
+  const g = document.createElement('div');
+  g.className = 'group';
+  g.textContent = 'Mouse wheel switches between';
+  $('wheelRows').replaceChildren(g, ...platforms.map((p) => {
+    const b = document.createElement('button');
+    b.className = 'toggle' + (p.wheel ? ' on' : '');
+    const t = document.createElement('span');
+    t.textContent = p.label;
+    b.append(t, document.createElement('i'));
+    b.onclick = () => overlay.send('wheel', p.id);
+    return b;
+  }), Object.assign(document.createElement('p'), { className: 'hint', textContent: 'Feeds left out scroll inside themselves; open them from the bar.' }));
+});
+
 // App buttons on the bar: up to 3 apps from the Start menu.
 const SLOTS_MAX = 3;
 let slots = [], pickAt = 0;

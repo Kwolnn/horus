@@ -22,6 +22,8 @@
   .urow .st.warn { color: #ffd166; }
   .urow button { flex: none; height: 24px; padding: 0 9px; font-size: 11px; background: rgba(255,255,255,.07); color: var(--ink); }
   .hint { margin: 6px 8px; font-weight: 500; }
+  #wheelRows { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  #wheelRows .group, #wheelRows .hint { grid-column: 1 / -1; }
   .row { height: 38px; display: flex; align-items: center; justify-content: space-between; font-weight: 500; color: var(--ink); }
   .row button { min-width: 140px; background: rgba(255, 255, 255, .08); color: var(--ink); font-weight: 600; }
   .row button:hover { background: rgba(255, 255, 255, .15); }
@@ -107,7 +109,7 @@
 <button id="musicDuck" class="toggle tall"><span>Pause music when a video has sound<small>Off: both play, set each volume on the bar</small></span><i></i></button>
 <button id="chatSound" class="toggle tall"><span>WhatsApp message sound<small>A short, quiet chime for new messages</small></span><i></i></button>
     </section>
-    <section id="menus"><div id="menuRows"></div></section>
+    <section id="menus"><div id="wheelRows"></div><div id="menuRows"></div></section>
     <section id="hotkeys"><div id="rows"></div>
 <button id="reset">Reset hotkeys to default</button>
     </section>

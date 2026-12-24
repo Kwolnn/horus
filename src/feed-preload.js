@@ -386,15 +386,15 @@ function inSidePanel(el) {
 
 let lastWheel = 0;
 let wheelSum = 0;
-// Wheel when X is the only feed: 'snap' turns each notch into the next post,
-// 'free' scrolls finely (slowly) instead of the site's fast scrolling.
+// Wheel when X isn't in the wheel's rotation (or is the only feed): 'snap' turns each notch into the next post,
+// 'free' scrolls smoothly, a little slower than the site's own scrolling.
 let xScroll = 'snap';
 ipcRenderer.on('feed:xscroll', (_e, v) => { xScroll = v === 'free' ? 'free' : 'snap'; });
 function xWheel(e) {
   if (!currentPost() || dialogOpen() || inSidePanel(e.target)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  if (xScroll === 'free') { scrollBy({ top: e.deltaY * 0.35, behavior: 'instant' }); return; }
+  if (xScroll === 'free') { scrollBy({ top: e.deltaY * 0.9, behavior: 'instant' }); return; }
   const now = performance.now();
   if (now - lastWheel < 350) return;
   wheelSum += e.deltaY;

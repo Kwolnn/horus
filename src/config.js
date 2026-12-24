@@ -14,6 +14,7 @@ const DEFAULTS = {
   },
   order: ['youtube', 'tiktok', 'instagram', 'x'],
   disabled: [],
+  wheelSkip: ['x'],        // feeds the mouse wheel doesn't switch to (Settings > Menus); their wheel scrolls inside
   xScroll: 'snap',         // X wheel: snap = one post per notch, free = fine scrolling
   muted: false,
   youtubeAsk: true,        // on start, offer cookie import if not signed in to YouTube

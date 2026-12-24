@@ -104,7 +104,7 @@ const SECTIONS = ['perf', 'net', 'speed', 'timer', 'ramParts', 'speedup'];
 const shown = (k) => cfg.show?.[k] !== false;
 function sendState() {
   const s = {
-    platforms: cfg.order.map((id) => ({ id, label: PLATFORMS[id].label, on: !cfg.disabled.includes(id), login: panels.has(id) && needsLogin(id) })),
+    platforms: cfg.order.map((id) => ({ id, label: PLATFORMS[id].label, on: !cfg.disabled.includes(id), wheel: !cfg.wheelSkip?.includes(id), login: panels.has(id) && needsLogin(id) })),
     mixer: !!mixer?.isVisible(), slots: cfg.slots.map((a, i) => ({ name: a.name, id: a.id, icon: slot.icons[i]?.icon || '', shown: slot.idx === i && !!slot.win })),
     current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, island: cfg.island !== false, islandDrop: { open: islandDrop.open, width: islandDrop.rect?.width || 0, max: dropMax() }, show: Object.fromEntries(SECTIONS.map((k) => [k, shown(k)])), theme: THEMES.includes(cfg.theme) ? cfg.theme : 'glass', updates: updatesPending(), updatesAny: anyUpdates(), updatesSeen: updatesSeen(), location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
     displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, name: displayName(d, i), chosen: chosenDisplay()?.id === d.id })),
@@ -263,7 +263,7 @@ function createPanel(id) {
     // Menus stay while signed out, or the sign-in button would be hidden.
     if (clean) wc.insertCSS(clean.replace(/(^|\})([^{}]+)\{/g, (_m, a, sel) => a + sel.split(',').map((s) => (s.trim() === 'html' ? 'html[data-ovl-clean]' : `html[data-ovl-clean] ${s}`)).join(',') + '{'));
     fitView(p);
-    wc.send('feed:mixed', mixing());
+    wc.send('feed:mixed', mixing(id));
     wc.send('feed:xscroll', cfg.xScroll);
     wc.send('feed:volume', cfg.volume);
     wc.send('feed:active', shouldPlay(id));
@@ -853,7 +853,10 @@ function destroyPanel(id) {
 
 // No mode picker: the wheel rotates between the feeds left on (right-click toggles them).
 // With a single feed the wheel scrolls inside that app. With no feeds it's music only.
-const mixing = () => enabled().length > 1;
+// The wheel moves between the feeds in its rotation (Settings > Menus; X is left out by default).
+// A feed outside it scrolls inside itself; it is opened from the bar.
+const rotation = () => enabled().filter((id) => !cfg.wheelSkip?.includes(id));
+const mixing = (id) => rotation().length > 1 && rotation().includes(id);
 const shouldPlay = (id) => open && id === current;
 
 function reveal(p) {
@@ -887,7 +890,9 @@ function wanted() {
   if (!open || !list.length) return new Set();
   const cur = list.includes(current) ? current : list[0];
   const want = new Set([cur]);
-  if (list.length > 1 && !cfg.lite) want.add(list[(list.indexOf(cur) + 1) % list.length]);
+  // The next feed in the wheel's rotation is loaded ahead so the switch is instant.
+  const ring = rotation();
+  if (ring.length > 1 && !cfg.lite) want.add(ring[(Math.max(0, ring.indexOf(cur)) + (ring.includes(cur) ? 1 : 0)) % ring.length]);
   return want;
 }
 
@@ -949,7 +954,7 @@ function refresh() {
     const p = panels.get(id);
     const on = shouldPlay(id);
     p.view.webContents.setAudioMuted(cfg.muted || !open || id !== current || music.owns);
-    p.view.webContents.send('feed:mixed', mixing());
+    p.view.webContents.send('feed:mixed', mixing(id));
     p.view.webContents.send('feed:volume', cfg.volume);
     if (on) reveal(p);
     p.view.webContents.send('feed:active', on);
@@ -993,8 +998,8 @@ function setEnabled(id, on) {
 
 function step(dir) {
   if (!open || !current) return;
-  const list = enabled().filter((id) => !needsLogin(id));
-  if (list.length < 2) return feed(current)?.send('feed:advance', dir);
+  const list = rotation().filter((id) => !needsLogin(id));
+  if (list.length < 2 || !list.includes(current)) return feed(current)?.send('feed:advance', dir);
   const i = list.indexOf(current);
   if (dir > 0) {
     const from = current;
@@ -1488,6 +1493,15 @@ ipcMain.on('ui:action', (e, action, v) => {
     openUpdate: () => installUpdate(),
     timer: () => timerAction(v),
     theme: () => { if (THEMES.includes(v)) { cfg.theme = v; saveCfg(); sendState(); } },
+    wheel: () => {
+      if (!PLATFORMS[v]) return;
+      const skip = new Set(cfg.wheelSkip || []);
+      if (skip.has(v)) skip.delete(v); else skip.add(v);
+      cfg.wheelSkip = [...skip];
+      saveCfg();
+      refresh();
+      sendState();
+    },
     show: () => {
       if (!SECTIONS.includes(v)) return;
       cfg.show = { ...cfg.show, [v]: !shown(v) };
@@ -1928,7 +1942,7 @@ async function installUpdate() {
     log(`Installing update ${u.latest}`);
     island.update = { ...u, progress: 1, installing: true };
     sendIsland();
-    if (!(await updates.install(file, process.execPath))) throw new Error('could not start the installer');
+    if (!(await updates.install(file))) throw new Error('could not start the installer');
     quit();
   } catch (e) {
     updating = false;
@@ -2132,8 +2146,14 @@ app.whenReady().then(async () => {
 
   saveCfg();
   if (cfg.chatOn) createChat();
-  // Started with Windows: stay quietly in the tray until the hotkey.
-  const quiet = process.argv.includes('--autostart');
+  // Started with Windows, or by the installer after an update: stay quietly in the tray until the hotkey.
+  const updated = process.argv.includes('--updated');
+  const quiet = updated || process.argv.includes('--autostart');
+  if (updated) {
+    log(`Updated to ${app.getVersion()}`);
+    setTimeout(() => updates.cleanup(), 30000);
+    try { new Notification({ title: 'Horus updated', body: `Version ${app.getVersion()} is ready. ${cfg.hotkeys.toggle} opens it.`, silent: true }).show(); } catch {}
+  }
   // On first run, let the user choose whether to sign in to YouTube.
   if (!quiet && enabled().includes('youtube') && cfg.youtubeAsk && !(await youtube.isLoggedIn(ses))) await youtubeLogin({ allowNever: true });
   if (!quiet && !open) showOverlay();

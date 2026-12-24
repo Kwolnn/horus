@@ -70,11 +70,11 @@ async function download(setup, onProgress) {
 // Runs the installer silently once this app has quit, then starts the new version in the tray.
 // Started through WMI so it isn't a child of this app: a child would be ended with it if the app
 // runs inside a job object (some launchers and terminals do that).
-function install(file, exe) {
+// The installer itself is started (no console window): /S installs silently and closes the running
+// Horus, --force-run starts the new version afterwards with --updated (it stays in the tray).
+function install(file) {
   const q = (x) => `'${String(x).replace(/'/g, "''")}'`;
-  const script = `Start-Sleep -Seconds 2; Start-Process -Wait -FilePath ${q(file)} -ArgumentList '/S'; Start-Process -FilePath ${q(exe)} -ArgumentList '--autostart'; Remove-Item -LiteralPath ${q(file)} -ErrorAction SilentlyContinue`;
-  const inner = `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${Buffer.from(script, 'utf16le').toString('base64')}`;
-  const outer = `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${q(inner)} } | Out-Null`;
+  const outer = `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${q(`"${file}" /S --force-run --updated`)} } | Out-Null`;
   return new Promise((resolve) => {
     const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', outer], { stdio: 'ignore', windowsHide: true });
     p.on('exit', (code) => resolve(code === 0));
@@ -82,4 +82,11 @@ function install(file, exe) {
   });
 }
 
-module.exports = { check, newer, download, install };
+// Deletes installers left in the temp folder by earlier updates.
+function cleanup() {
+  try {
+    for (const f of fs.readdirSync(os.tmpdir())) if (/^Horus-Setup-[\d.]+\.exe(\.part)?$/.test(f)) fs.rmSync(path.join(os.tmpdir(), f), { force: true });
+  } catch {}
+}
+
+module.exports = { check, newer, download, install, cleanup };
