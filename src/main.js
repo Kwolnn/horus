@@ -37,7 +37,9 @@ app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|horus|Horus|fe
 // Stop Windows from treating stacked windows as hidden and freezing the video.
 // SpareRendererForSitePerProcess: Chromium keeps an empty page process ready for the next
 // tab (~25 MB); this app never opens tabs.
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,SpareRendererForSitePerProcess');
+// HardwareMediaKeyHandling: Chromium would route media keys to whichever page played last (often a
+// muted feed); Horus sends them to the music itself.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,SpareRendererForSitePerProcess,HardwareMediaKeyHandling');
 // With hardware video overlays, a transparent window can get stuck on the old frame after
 // moving to the next video (audio keeps going). Draw video normally.
 app.commandLine.appendSwitch('disable-direct-composition-video-overlays');
@@ -810,6 +812,16 @@ function musicAction(cmd) {
 
 // Media keys go to the music while it's loaded (otherwise Windows sends them to the playing video).
 const MEDIA_KEYS = { MediaPlayPause: 'toggle', MediaNextTrack: 'next', MediaPreviousTrack: 'prev' };
+// Games that read raw input block these too, so the key state is also polled (see the hotkey
+// poll); a press seen by both paths counts once.
+const MEDIA_VK = { toggle: 0xB3, next: 0xB0, prev: 0xB1 };
+const mediaAt = {};
+function mediaKey(cmd, via) {
+  if (Date.now() - (mediaAt[cmd] || 0) < 400) return;
+  mediaAt[cmd] = Date.now();
+  log(`Media key ${cmd} (${via})`);
+  musicAction(cmd);
+}
 
 ipcMain.on('music:state', (e, s) => {
   if (!music.view || e.sender !== musicWc() || !s || typeof s !== 'object') return;
@@ -1177,7 +1189,23 @@ function showOverlay() {
   refresh();
   updateRam();
   if (tracker.fresh) { tracker.fresh = false; trackerGo('lol', 'enemies'); }
-  if (!gameMode) (panels.get(current)?.win || bar).focus();
+  if (!gameMode) {
+    const w = panels.get(current)?.win || bar;
+    w.focus();
+    setTimeout(() => takeFront(w), 80);
+  }
+}
+
+// Makes sure the overlay really got focus over a borderless game, and frees the mouse if the
+// game locked it to its window. Otherwise the game keeps the mouse and clicks never arrive.
+function takeFront(w) {
+  if (!open || playing || !w || w.isDestroyed()) return;
+  if (foreground.frontPid() !== process.pid) {
+    const h = w.getNativeWindowHandle();
+    const ok = foreground.forceFront(h.length >= 8 ? Number(h.readBigInt64LE(0)) : h.readInt32LE(0));
+    log(ok ? 'Focus taken from the game' : 'Could not take focus from the game');
+  }
+  if (foreground.frontPid() === process.pid && foreground.freeCursor()) log('Mouse freed from the game');
 }
 
 function hideOverlay() {
@@ -1329,7 +1357,7 @@ function applyKeys() {
     const key = cfg.hotkeys[name];
     if (key && (ALWAYS.has(name) || open) && !tryRegister(key, once(name, fn))) bad.push(key);
   }
-  if (music.view) for (const [key, cmd] of Object.entries(MEDIA_KEYS)) tryRegister(key, () => musicAction(cmd));
+  if (music.view) for (const [key, cmd] of Object.entries(MEDIA_KEYS)) tryRegister(key, () => mediaKey(cmd, 'hotkey'));
   if (bad.length) toast(`${bad.join(', ')} is taken by another app, change it in Settings`);
 }
 
@@ -1346,6 +1374,11 @@ setInterval(() => {
     const down = foreground.comboDown(key);
     if (down && !polled[name]) once(name, fn, 'poll')();
     polled[name] = down;
+  }
+  for (const [cmd, vk] of Object.entries(MEDIA_VK)) {
+    const down = !!music.view && foreground.vkDown(vk);
+    if (down && !polled[`media:${cmd}`]) mediaKey(cmd, 'poll');
+    polled[`media:${cmd}`] = down;
   }
 }, 40);
 

@@ -1,5 +1,5 @@
 // Finds the foreground window and gives focus back to the game. Uses only user32 window
-// functions; never touches the game's process, memory or input.
+// functions; never touches the game's process or memory.
 let api = null;
 if (process.platform === 'win32') {
   try {
@@ -24,6 +24,12 @@ if (process.platform === 'win32') {
       monitorInfoRaw: u.func('bool __stdcall GetMonitorInfoW(intptr_t m, void *buf)'),
       threadPid: u.func('uint32 __stdcall GetWindowThreadProcessId(intptr_t h, _Out_ uint32 *pid)'),
       displayDevice: u.func('bool __stdcall EnumDisplayDevicesW(str16 dev, uint32 i, _Inout_ DISPLAY_DEVICEW *d, uint32 flags)'),
+      attach: u.func('bool __stdcall AttachThreadInput(uint32 a, uint32 b, bool on)'),
+      toTop: u.func('bool __stdcall BringWindowToTop(intptr_t h)'),
+      clip: u.func('bool __stdcall ClipCursor(void *r)'),
+      clipRect: u.func('bool __stdcall GetClipCursor(_Out_ RECT *r)'),
+      metric: u.func('int __stdcall GetSystemMetrics(int i)'),
+      thread: koffi.load('kernel32.dll').func('uint32 __stdcall GetCurrentThreadId()'),
     };
     try {
       const sh = koffi.load('shell32.dll');
@@ -77,6 +83,36 @@ module.exports = {
     const vk = vkOf(accel);
     if (!api || !vk) return null;
     try { return (api.keyState(vk) & 0x8000) !== 0; } catch { return null; }
+  },
+  // Is a virtual key (e.g. a media key) held right now. Read-only.
+  vkDown(vk) { try { return !!api && (api.keyState(vk) & 0x8000) !== 0; } catch { return false; } },
+  // Process id of the window in front now, 0 if unknown.
+  frontPid() { try { const p = [0]; const h = api?.get(); if (h) api.threadPid(h, p); return p[0]; } catch { return 0; } },
+  // Brings our window h to the front. Windows refuses SetForegroundWindow when the key press
+  // never reached us (games that read raw input block hotkeys; the key was seen by polling),
+  // so then our thread's input is briefly joined with the front window's, which Windows allows.
+  forceFront(h) {
+    try {
+      if (!api || !h) return false;
+      if (api.set(h) && api.get() === h) return true;
+      const fg = api.get();
+      const other = fg ? api.threadPid(fg, [0]) : 0, me = api.thread();
+      if (!other || other === me) return false;
+      api.attach(me, other, true);
+      try { api.toTop(h); api.set(h); } finally { api.attach(me, other, false); }
+      return api.get() === h;
+    } catch { return false; }
+  },
+  // A game can keep the mouse locked to its window (ClipCursor). Once our window is in front,
+  // free it so the mouse can reach the overlay. The game locks it again when it gets focus back.
+  freeCursor() {
+    try {
+      const r = {};
+      if (!api || !api.clipRect(r)) return false;
+      const w = api.metric(78), hgt = api.metric(79); // SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN
+      if (r.right - r.left >= w && r.bottom - r.top >= hgt) return false;
+      return api.clip(null);
+    } catch { return false; }
   },
   remember() { try { if (api) saved = api.get(); } catch {} },
   // Process id of the window that was in front (the game), 0 if unknown.
