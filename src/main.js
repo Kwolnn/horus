@@ -106,7 +106,7 @@ function sendState() {
   const s = {
     platforms: cfg.order.map((id) => ({ id, label: PLATFORMS[id].label, on: !cfg.disabled.includes(id), wheel: !cfg.wheelSkip?.includes(id), login: panels.has(id) && needsLogin(id) })),
     mixer: !!mixer?.isVisible(), slots: cfg.slots.map((a, i) => ({ name: a.name, id: a.id, icon: slot.icons[i]?.icon || '', shown: slot.idx === i && !!slot.win })),
-    current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, island: cfg.island !== false, islandDrop: { open: islandDrop.open, width: islandDrop.rect?.width || 0, max: dropMax() }, show: Object.fromEntries(SECTIONS.map((k) => [k, shown(k)])), theme: THEMES.includes(cfg.theme) ? cfg.theme : 'glass', updates: updatesPending(), updatesAny: anyUpdates(), updatesSeen: updatesSeen(), location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
+    current, pinned, autostart: autostartOn(), lite: !!cfg.lite, adblock: !!cfg.adblock, adblockOff: cfg.adblockOff || [], island: cfg.island !== false, islandDrop: { open: islandDrop.open, width: islandDrop.rect?.width || 0, max: dropMax() }, show: Object.fromEntries(SECTIONS.map((k) => [k, shown(k)])), theme: THEMES.includes(cfg.theme) ? cfg.theme : 'glass', updates: updatesPending(), updatesAny: anyUpdates(), updatesSeen: updatesSeen(), location: (cfg.location || weather.DEFAULT).name,xScroll: cfg.xScroll, muted: cfg.muted, volume: cfg.volume, vignette: cfg.vignette, playing, gameMode, hotkeys: cfg.hotkeys,
     displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, name: displayName(d, i), chosen: chosenDisplay()?.id === d.id })),
     displayLocked: !!chosenDisplay(),
     tracker: { on: cfg.tracker !== false, loaded: !!tracker.view, shown: !!tracker.win?.isVisible(), tab: tracker.tab, side: tracker.side, match: tracker.match ? { allies: tracker.match.allies, enemies: tracker.match.enemies } : null },
@@ -1573,6 +1573,16 @@ ipcMain.on('ui:action', (e, action, v) => {
       toast(ok ? 'Ad blocker on. Pages pick it up as they load.' : 'Ad list failed to download, try again later');
       if (!ok) { cfg.adblock = false; saveCfg(); sendState(); }
     },
+    adblockFeed: () => {
+      if (!PLATFORMS[v]) return;
+      const off = new Set(cfg.adblockOff || []);
+      if (off.has(v)) off.delete(v); else off.add(v);
+      cfg.adblockOff = [...off];
+      saveCfg();
+      log(`Ad blocker ${off.has(v) ? 'off' : 'on'} for ${v}`);
+      feed(v)?.reload(); // already loaded: load it again with the new setting
+      sendState();
+    },
     island: () => { cfg.island = cfg.island === false; saveCfg(); applyVignette(); sendState(); },
     locSearch: async () => {
       const name = String(v || '').trim().slice(0, 80);
@@ -2048,8 +2058,8 @@ function loadEngine() {
 // when a tracking script is blocked.
 const LOGIN_PAGE = /^https:\/\/((www\.)?x\.com\/(i\/flow\/|login|i\/jf\/|account\/)|(www\.)?twitter\.com\/(i\/flow\/|login)|www\.instagram\.com\/(accounts|challenge)\/|www\.tiktok\.com\/login|accounts\.google\.com\/|(www\.)?facebook\.com\/|appleid\.apple\.com\/)/;
 const hostOf = (url) => { try { return new URL(url).hostname; } catch { return ''; } };
-// overlay.json > adblockOff: feeds the blocker leaves alone. YouTube Premium has no ads anyway,
-// and the blocker's scripts can break the player.
+// overlay.json > adblockOff: feeds the blocker leaves alone (Settings > General). X by default:
+// its pages and sign-in break when its scripts are blocked.
 function feedLeft(url) {
   const h = hostOf(url);
   const off = (cfg.adblockOff || []).filter((id) => PLATFORMS[id]).map((id) => new URL(PLATFORMS[id].url).hostname.replace(/^www\./, ''));

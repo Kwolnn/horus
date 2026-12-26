@@ -89,6 +89,24 @@ overlay.onState((s) => { $('island').classList.toggle('on', !!s.island); $('locN
 overlay.onToast((t) => say(t));
 $('adblock').onclick = () => overlay.send('adblock');
 overlay.onState((s) => $('adblock').classList.toggle('on', !!s.adblock));
+// Which feeds the ad blocker works on (shown while it is on). X is off by default: it breaks sign-in.
+let adKey = '';
+overlay.onState((s) => {
+  $('adFeeds').hidden = !s.adblock;
+  const key = JSON.stringify([s.platforms?.map((p) => [p.id, p.label]), s.adblockOff]);
+  if (!s.platforms || key === adKey) return;
+  adKey = key;
+  $('adFeeds').replaceChildren(...s.platforms.map((p) => {
+    const b = document.createElement('button');
+    b.className = 'toggle' + (s.adblockOff?.includes(p.id) ? '' : ' on');
+    b.title = p.id === 'x' ? 'X often won\'t sign in or load with the ad blocker' : '';
+    const t = document.createElement('span');
+    t.textContent = p.label;
+    b.append(t, document.createElement('i'));
+    b.onclick = () => overlay.send('adblockFeed', p.id);
+    return b;
+  }));
+});
 $('chatMedia').onclick = () => overlay.send('chatMedia');
 overlay.onState((s) => $('chatMedia').classList.toggle('on', !!s.chat?.media));
 $('musicDuck').onclick = () => overlay.send('musicDuck');

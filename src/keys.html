@@ -22,6 +22,12 @@
   .urow .st.warn { color: #ffd166; }
   .urow button { flex: none; height: 24px; padding: 0 9px; font-size: 11px; background: rgba(255,255,255,.07); color: var(--ink); }
   .hint { margin: 6px 8px; font-weight: 500; }
+  #adFeeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  #adFeeds[hidden] { display: none; }
+  #adFeeds .toggle { height: 34px; padding: 0 10px; }
+  #adFeeds .toggle i { width: 26px; height: 15px; }
+  #adFeeds .toggle i::after { width: 11px; height: 11px; }
+  #adFeeds .toggle.on i::after { transform: translateX(11px); }
   #wheelRows { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   #wheelRows .group, #wheelRows .hint { grid-column: 1 / -1; }
   .row { height: 38px; display: flex; align-items: center; justify-content: space-between; font-weight: 500; color: var(--ink); }
@@ -93,7 +99,8 @@
     <section id="general">
 <button id="autostart" class="toggle"><span>Start with Windows<small>Runs in the tray, no window opens</small></span><i></i></button>
 <button id="lite" class="toggle tall"><span>Lite mode<small>Only the feed you watch stays loaded, uses less memory</small></span><i></i></button>
-<button id="adblock" class="toggle tall"><span>Ad blocker<small>Turn on after signing in: it can break sign-in pages</small></span><i></i></button>
+<button id="adblock" class="toggle tall"><span>Ad blocker<small>Blocks ads and trackers on the feeds picked below</small></span><i></i></button>
+<div id="adFeeds" hidden></div>
 <button id="island" class="toggle tall"><span>Island<small>Clock, weather, connection; click it for performance</small></span><i></i></button>
 <button id="trackerOn" class="toggle tall"><span>Tracker<small>Game stats button on the bar, opens enemy stats in LoL matches</small></span><i></i></button>
 <div id="loc"><span id="locName"></span><input id="locInput" placeholder="City" maxlength="80"><button id="locSet">Set</button><button id="locDetect" title="Look up your city once from your IP address">Detect</button></div>

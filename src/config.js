@@ -30,7 +30,7 @@ const DEFAULTS = {
   location: null,          // weather location { name, lat, lon }; null = Istanbul             // Lite mode: only the watched feed stays loaded, faster unloads        // panel opacity while pinned over the game           // overall panel opacity
   unloadAfterMinutes: 10,  // unload pages after the overlay is hidden this many minutes (0 = never)
   adblock: false,           // network ad blocker (it broke X sign-in and Shorts); our own ad skipping is separate
-  adblockOff: ['youtube'], // feeds the ad blocker leaves alone (e.g. with YouTube Premium)
+  adblockOff: ['x'],       // feeds the ad blocker leaves alone (Settings > General); X sign-in and pages break with it
   // Ad labels as the sites show them, so this needs every site language in use (here English and Turkish).
   adWords: ['Sponsored', 'Sponsorlu', 'Reklam', 'Ad', 'Promoted', 'Promotional content', 'Tanıtım içeriği'],
   display: null,
@@ -82,6 +82,8 @@ function load(file) {
   delete user.xMuted;
   // The network ad blocker was retired; turn it off once if an old config still has it on.
   if (!user.adblockRemoved) { user.adblock = false; user.adblockRemoved = true; }
+  // The blocker can now be picked per feed: the old default (all but YouTube) becomes all but X.
+  if (!user.adblockPerFeed) { if (JSON.stringify(user.adblockOff) === '["youtube"]') user.adblockOff = ['x']; user.adblockPerFeed = true; }
   // If a newly added key's default clashes with a key the user assigned, leave it empty.
   const hotkeys = { ...DEFAULTS.hotkeys };
   const mine = { ...user.hotkeys };
